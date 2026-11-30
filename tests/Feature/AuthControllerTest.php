@@ -8,6 +8,8 @@ use App\Models\Utilizador;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
+use Laravel\Socialite\Facades\Socialite;
+use Mockery;
 
 class AuthControllerTest extends TestCase
 {
@@ -202,5 +204,145 @@ class AuthControllerTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertViewIs('home');
+    }
+    public function test_redirect_to_google_redirects_with_hd_parameter(): void
+    {
+        $provider = Mockery::mock();
+        $provider->shouldReceive('with')
+            ->once()
+            ->with(['hd' => 'ufp.edu.pt'])
+            ->andReturnSelf();
+        $provider->shouldReceive('redirect')
+            ->once()
+            ->andReturn(redirect('https://accounts.google.com/o/oauth2/auth'));
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('google')
+            ->andReturn($provider);
+
+        $response = $this->get(route('auth.google'));
+
+        $response->assertRedirect('https://accounts.google.com/o/oauth2/auth');
+    }
+
+    public function test_handle_google_callback_redirects_to_login_on_socialite_exception(): void
+    {
+        $provider = Mockery::mock();
+        $provider->shouldReceive('user')
+            ->once()
+            ->andThrow(new \RuntimeException('Token inválido'));
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('google')
+            ->andReturn($provider);
+
+        $response = $this->get(route('auth.google.callback'));
+
+        $this->assertGuest();
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHasErrors('email');
+    }
+
+    public function test_handle_google_callback_rejects_non_ufp_email(): void
+    {
+        $googleUser = Mockery::mock();
+        $googleUser->shouldReceive('getEmail')->once()->andReturn('USER@GMAIL.COM');
+
+        $provider = Mockery::mock();
+        $provider->shouldReceive('user')->once()->andReturn($googleUser);
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('google')
+            ->andReturn($provider);
+
+        $response = $this->get(route('auth.google.callback'));
+
+        $this->assertGuest();
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHasErrors('email');
+    }
+
+    public function test_handle_google_callback_links_google_id_and_logs_in_existing_user(): void
+    {
+        $user = $this->criarUtilizador([
+            'email' => 'aluno@ufp.edu.pt',
+            'google_id' => null,
+            'verificado_em' => null,
+        ]);
+
+        $googleUser = Mockery::mock();
+        $googleUser->shouldReceive('getEmail')->once()->andReturn('ALUNO@UFP.EDU.PT');
+        $googleUser->shouldReceive('getId')->once()->andReturn('gid-existing-1');
+
+        $provider = Mockery::mock();
+        $provider->shouldReceive('user')->once()->andReturn($googleUser);
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('google')
+            ->andReturn($provider);
+
+        $response = $this->get(route('auth.google.callback'));
+
+        $user->refresh();
+        $this->assertSame('gid-existing-1', $user->google_id);
+        $this->assertNotNull($user->verificado_em);
+        $this->assertAuthenticatedAs($user);
+        $response->assertRedirect(route('reservas.index'));
+    }
+
+    public function test_handle_google_callback_logs_in_existing_user_with_google_id(): void
+    {
+        $user = $this->criarUtilizador([
+            'email' => 'aluno2@ufp.edu.pt',
+            'google_id' => 'gid-ja-associado',
+        ]);
+
+        $googleUser = Mockery::mock();
+        $googleUser->shouldReceive('getEmail')->once()->andReturn('aluno2@ufp.edu.pt');
+
+        $provider = Mockery::mock();
+        $provider->shouldReceive('user')->once()->andReturn($googleUser);
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('google')
+            ->andReturn($provider);
+
+        $response = $this->get(route('auth.google.callback'));
+
+        $user->refresh();
+        $this->assertSame('gid-ja-associado', $user->google_id);
+        $this->assertAuthenticatedAs($user);
+        $response->assertRedirect(route('reservas.index'));
+    }
+
+    public function test_handle_google_callback_stores_session_and_redirects_to_register_for_new_user(): void
+    {
+        $googleUser = Mockery::mock();
+        $googleUser->shouldReceive('getEmail')->once()->andReturn('NovoAluno@ufp.edu.pt');
+        $googleUser->shouldReceive('getName')->once()->andReturn('Novo Aluno');
+        $googleUser->shouldReceive('getId')->once()->andReturn('gid-novo-123');
+
+        $provider = Mockery::mock();
+        $provider->shouldReceive('user')->once()->andReturn($googleUser);
+
+        Socialite::shouldReceive('driver')
+            ->once()
+            ->with('google')
+            ->andReturn($provider);
+
+        $response = $this->get(route('auth.google.callback'));
+
+        $this->assertGuest();
+        $response->assertRedirect(route('register'));
+        $response->assertSessionHas('google_registo', [
+            'nome' => 'Novo Aluno',
+            'email' => 'novoaluno@ufp.edu.pt',
+            'google_id' => 'gid-novo-123',
+        ]);
     }
 }

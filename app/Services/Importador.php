@@ -11,12 +11,7 @@ class Importador
 {
     public function importar(string $caminho): int
     {
-        if (!is_file($caminho) || !is_readable($caminho)) {
-            throw new RuntimeException('Não foi possível abrir o ficheiro CSV.');
-        }
-
-        $handle = fopen($caminho, 'r');
-        if (!$handle) {
+        if (!is_file($caminho) || !is_readable($caminho) || ($handle = fopen($caminho, 'r')) === false) {
             throw new RuntimeException('Não foi possível abrir o ficheiro CSV.');
         }
 
@@ -61,10 +56,6 @@ class Importador
                     $inicio = Carbon::createFromFormat('d-m-Y H:i', trim($colunas[0]));
                     $fim = Carbon::createFromFormat('d-m-Y H:i', trim($colunas[1]));
                 } catch (\Throwable) {
-                    continue;
-                }
-
-                if (!$inicio || !$fim) {
                     continue;
                 }
 

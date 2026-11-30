@@ -119,4 +119,56 @@ class ImportarOcupacoesTest extends TestCase
             }
         }
     }
+    public function test_importador_ignora_linhas_incompletas_e_datas_invalidas(): void
+    {
+        $edificio = Edificio::create(['nome' => 'Universidade Fernando Pessoa', 'sigla' => 'UFP']);
+        Sala::create([
+            'nome_numero' => 'Sala 302',
+            'capacidade_maxima' => 30,
+            'tipo_sala' => 'SalaDeAula',
+            'piso' => 3,
+            'disponibilidade' => 'disponivel',
+            'edificio_id' => $edificio->id,
+        ]);
+
+        $conteudo = implode("\n", [
+            'Designação do Espaço;Sala 302',
+            'Data de Início;Data de Fim;Tipo de Ocupação;Código;Disciplina;Ciclo;Descrição;Estado;Responsável;Observações',
+            'linha;incompleta', // < 8 colunas -> linha 57
+            ';10-12-2026 11:00;Aula;EI101;PW;1º Ciclo;;Confirmada;Prof;', // início vazio -> linha 57
+            'data-invalida;10-12-2026 11:00;Aula;EI101;PW;1º Ciclo;;Confirmada;Prof;', // formato inválido -> linhas 63..64
+            '10-12-2026 09:00;10-12-2026 11:00;Aula;EI101;PW;1º Ciclo;Aula;Confirmada;Prof;', // válida
+        ]);
+
+        $ficheiroTmp = tempnam(sys_get_temp_dir(), 'ufp_csv_');
+        file_put_contents($ficheiroTmp, $conteudo);
+
+        try {
+            $importadas = (new Importador())->importar($ficheiroTmp);
+            $this->assertSame(1, $importadas);
+            $this->assertDatabaseCount('ocupacoes', 1);
+        } finally {
+            if (file_exists($ficheiroTmp)) {
+                unlink($ficheiroTmp);
+            }
+        }
+    }
+
+    public function test_importador_lanca_excecao_quando_designacao_esta_vazia(): void
+    {
+        $ficheiroTmp = tempnam(sys_get_temp_dir(), 'ufp_csv_');
+        file_put_contents($ficheiroTmp, "Data de Início;Data de Fim\n");
+
+        try {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('Sala não encontrada: ');
+
+            //  (if (!$designacao) return null;)
+            (new Importador())->importar($ficheiroTmp);
+        } finally {
+            if (file_exists($ficheiroTmp)) {
+                unlink($ficheiroTmp);
+            }
+        }
+    }
 }

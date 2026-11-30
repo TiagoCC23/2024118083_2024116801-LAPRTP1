@@ -45,13 +45,8 @@ class HorarioController extends Controller
     {
         $validatedData = $request->validate($this->rules());
 
-        $validatedData['hora_inicio'] = strlen($validatedData['hora_inicio']) === 5
-            ? $validatedData['hora_inicio'] . ':00'
-            : $validatedData['hora_inicio'];
-
-        $validatedData['hora_fim'] = strlen($validatedData['hora_fim']) === 5
-            ? $validatedData['hora_fim'] . ':00'
-            : $validatedData['hora_fim'];
+        $validatedData['hora_inicio'] .= ':00';
+        $validatedData['hora_fim'] .= ':00';
 
         Horario::create($validatedData);
         return redirect()->route('horarios.index')->with('success', 'Horário criado com sucesso');
@@ -80,13 +75,8 @@ class HorarioController extends Controller
     {
         $validatedData = $request->validate($this->rules($horario));
 
-        $validatedData['hora_inicio'] = strlen($validatedData['hora_inicio']) === 5
-            ? $validatedData['hora_inicio'] . ':00'
-            : $validatedData['hora_inicio'];
-
-        $validatedData['hora_fim'] = strlen($validatedData['hora_fim']) === 5
-            ? $validatedData['hora_fim'] . ':00'
-            : $validatedData['hora_fim'];
+        $validatedData['hora_inicio'] .= ':00';
+        $validatedData['hora_fim'] .= ':00';
 
         $horario->update($validatedData);
         return redirect()->route('horarios.index')->with('success', 'Atualizado com Sucesso');
