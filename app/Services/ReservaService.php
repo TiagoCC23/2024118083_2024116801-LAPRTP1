@@ -31,19 +31,7 @@ class ReservaService
     public function criar(Utilizador $utilizador, array $dados): array
     {
         $data = Carbon::parse($dados['data']); /* Converte a string da data (ex.: "2027-01-01") para um objeto Carbon para depois perguntar à API se é feriado.*/
-        $feriado = $this->feriadosService->getNomeFeriados($data);
-
-        if ($feriado !== null) {
-            Log::info('Reserva bloqueada por feriado.', [
-                'utilizador_id' => $utilizador->id,
-                'data' => $data->toDateString(),
-                'feriado' => $feriado,
-            ]);
-
-            throw ValidationException::withMessages([
-                'data' => "Não é possível reservar salas em feriados ({$feriado} - {$data->format('d/m/Y')}).",
-            ]);
-        }
+        $this->validarDiaNormal($data, $utilizador);
         /* Guarda na Base de dados*/
         $reserva = DB::transaction(function () use ($utilizador, $dados) {
             $reserva = Reserva::create([
@@ -85,4 +73,48 @@ class ReservaService
             'email_enviado' => $emailEnviado,
         ];
     }
-}
+    public function atualizar(Reserva $reserva, array $dados, Utilizador $utilizador): array
+    {
+        /*Impede a edição de uma reserva para um feriado*/
+        $data = Carbon::parse($dados['data']);
+        $this->validarDiaNormal($data, $utilizador);
+
+        /* Atualiza a reserva e a reserva_horario */
+        $reserva->DB::transaction(function () use ($reserva, $dados) {
+            $reserva->update([
+                'data' => $dados['data'],
+                'quantidade_pessoas' => $dados['quantidade_pessoas'],
+                'tipo_de_uso' => $dados['tipo_de_uso'],
+                'sala_id' => $dados['sala_id'],
+            ]);
+            $reserva->horarios()->sync($dados['horarios']);
+            return $reserva;
+        });
+        /* Carrega as relações para depois devolver o JSON*/
+        $reserva->load(['utilizador', 'sala', 'horarios']);
+
+        Log::info('Reserva atualizada.', [
+            'reserva_id' => $reserva->id,
+            'utilizador_id' => $utilizador->id,
+            'sala_id' => $reserva->sala_id,
+            'data' => $data->toDateString(),
+        ]);
+        return $reserva;
+    }
+    private function validarDiaNormal(Carbon $data, Utilizador $utilizador): void{
+        $feriado = $this->feriadosService->getNomeFeriados($data);
+
+        if ($feriado !== null) {
+            Log::info('Reserva bloqueada por feriado.', [
+                'utilizador_id' => $utilizador->id,
+                'data' => $data->toDateString(),
+                'feriado' => $feriado,
+            ]);
+
+            throw ValidationException::withMessages([
+                'data' => "Não é possível reservar salas em feriados ({$feriado} - {$data->format('d/m/Y')}).",
+            ]);
+        }
+    }
+
+    }

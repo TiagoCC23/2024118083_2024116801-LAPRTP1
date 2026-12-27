@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ReservaRequest;
 use App\Models\Edificio;
 use App\Models\Horario;
 use App\Models\Reserva;
@@ -196,9 +197,9 @@ class ReservaController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, ReservaService $reservaService)
+    public function store(ReservaRequest $request, ReservaService $reservaService)
     {
-        $validatedData = $request->validate($this->rules());
+        $validatedData = $request->validated();
 
         $resultado = $reservaService->criar($request->user(), $validatedData);
 
@@ -238,10 +239,10 @@ class ReservaController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Reserva $reserva)
+    public function update(ReservaRequest $request, Reserva $reserva)
     {
         Gate::authorize('update', $reserva);
-        $validatedData = $request->validate($this->rules($reserva));
+        $validatedData = $request->validated();
 
         $dados = [
             'data'               => $validatedData['data'],
