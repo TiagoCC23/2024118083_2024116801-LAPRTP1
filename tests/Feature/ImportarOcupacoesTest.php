@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\Edificio;
 use App\Models\Ocupacao;
 use App\Models\Sala;
-use App\Services\Importador;
+use App\Services\ImportadorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
 use RuntimeException;
@@ -17,13 +17,13 @@ class ImportarOcupacoesTest extends TestCase
 
     public function test_executa_comando_com_sucesso(): void
     {
-        $importadorMock = Mockery::mock(Importador::class);
+        $importadorMock = Mockery::mock(ImportadorService::class);
         $importadorMock->shouldReceive('importar')
             ->once()
             ->with('ficheiro_teste.csv')
             ->andReturn(15);
 
-        $this->app->instance(Importador::class, $importadorMock);
+        $this->app->instance(ImportadorService::class, $importadorMock);
 
         $this->artisan('ocupacoes:importar', ['ficheiro' => 'ficheiro_teste.csv'])
             ->expectsOutput('15 ocupações importadas.')
@@ -32,13 +32,13 @@ class ImportarOcupacoesTest extends TestCase
 
     public function test_comando_lida_com_runtime_exception(): void
     {
-        $importadorMock = Mockery::mock(Importador::class);
+        $importadorMock = Mockery::mock(ImportadorService::class);
         $importadorMock->shouldReceive('importar')
             ->once()
             ->with('ficheiro_invalido.csv')
             ->andThrow(new RuntimeException('Ficheiro não encontrado ou corrompido.'));
 
-        $this->app->instance(Importador::class, $importadorMock);
+        $this->app->instance(ImportadorService::class, $importadorMock);
 
         $this->artisan('ocupacoes:importar', ['ficheiro' => 'ficheiro_invalido.csv'])
             ->expectsOutput('Ficheiro não encontrado ou corrompido.')
@@ -69,7 +69,7 @@ class ImportarOcupacoesTest extends TestCase
         file_put_contents($ficheiroTmp, mb_convert_encoding($conteudoUtf8, 'Windows-1252', 'UTF-8'));
 
         try {
-            $importador = new Importador();
+            $importador = new ImportadorService();
 
             $n1 = $importador->importar($ficheiroTmp);
             $this->assertSame(2, $n1);
@@ -100,7 +100,7 @@ class ImportarOcupacoesTest extends TestCase
     {
         $this->expectException(RuntimeException::class);
 
-        (new Importador())->importar('/caminho/inexistente/ficheiro.csv');
+        (new ImportadorService())->importar('/caminho/inexistente/ficheiro.csv');
     }
 
     public function test_importador_lanca_excecao_quando_sala_nao_existe(): void
@@ -112,7 +112,7 @@ class ImportarOcupacoesTest extends TestCase
             $this->expectException(RuntimeException::class);
             $this->expectExceptionMessage('Sala não encontrada: Sala 999');
 
-            (new Importador())->importar($ficheiroTmp);
+            (new ImportadorService())->importar($ficheiroTmp);
         } finally {
             if (file_exists($ficheiroTmp)) {
                 unlink($ficheiroTmp);
@@ -144,7 +144,7 @@ class ImportarOcupacoesTest extends TestCase
         file_put_contents($ficheiroTmp, $conteudo);
 
         try {
-            $importadas = (new Importador())->importar($ficheiroTmp);
+            $importadas = (new ImportadorService())->importar($ficheiroTmp);
             $this->assertSame(1, $importadas);
             $this->assertDatabaseCount('ocupacoes', 1);
         } finally {
@@ -164,7 +164,7 @@ class ImportarOcupacoesTest extends TestCase
             $this->expectExceptionMessage('Sala não encontrada: ');
 
             //  (if (!$designacao) return null;)
-            (new Importador())->importar($ficheiroTmp);
+            (new ImportadorService())->importar($ficheiroTmp);
         } finally {
             if (file_exists($ficheiroTmp)) {
                 unlink($ficheiroTmp);

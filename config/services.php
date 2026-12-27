@@ -38,6 +38,16 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' =>env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
+        'guzzle' =>[
+            'timeout' => (int) env('GOOGLE_HTTP_TIMEOUT', 5),
+            'Connect_timeout' => (int) env('GOOGLE_CONNECT_TIMEOUT', 3),
+        ],
+    ],
+    'feriados' => [
+        'base_url' => env('FERIADOS_API_URL', 'https://nagerholidays.com/api/v4/Holidays'),
+        'pais' => env('FERIADOS_PAIS', 'PT'),
+        'timeout' => (int) env('FERIADOS_HTTP_TIMEOUT', 3),
+        'connect_timeout' => (int) env('FERIADOS_CONNECT_TIMEOUT', 2),
     ],
 
 ];

@@ -15,7 +15,7 @@ use App\Models\Utilizador;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
-use App\Services\Importador;
+use App\Services\ImportadorService;
 use Illuminate\Http\UploadedFile;
 use Mockery;
 use RuntimeException;
@@ -594,7 +594,7 @@ class ReservaControllerTest extends TestCase
         $csvOk = UploadedFile::fake()->createWithContent('ok.csv', "Designação do Espaço;Sala 101\nData de Início;Data de Fim\n");
         $csvErro = UploadedFile::fake()->createWithContent('erro.csv', "Data de Início;Data de Fim\n");
 
-        $importadorMock = Mockery::mock(Importador::class);
+        $importadorMock = Mockery::mock(ImportadorService::class);
         $importadorMock->shouldReceive('importar')
             ->twice()
             ->andReturnUsing(function (string $caminho) use ($csvOk) {
@@ -603,7 +603,7 @@ class ReservaControllerTest extends TestCase
                 }
                 throw new RuntimeException('Sala não encontrada');
             });
-        $this->app->instance(Importador::class, $importadorMock);
+        $this->app->instance(ImportadorService::class, $importadorMock);
 
         $response = $this->actingAs($admin)
             ->from(route('reservas.index'))

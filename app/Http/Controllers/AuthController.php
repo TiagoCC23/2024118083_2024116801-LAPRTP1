@@ -7,6 +7,7 @@ use App\Models\Utilizador;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller{
@@ -79,6 +80,10 @@ class AuthController extends Controller{
         try{
             $googleUser = Socialite::driver('google')->user();
         } catch (\Throwable $e){
+            Log::error('Falha na autenticação Google OAuth', [
+                'erro' => $e->getMessage(),
+                'excecao' => $e::class,
+            ]);
             return redirect()->route('login')->withErrors(['email'=>'Não foi possível autenticar com a conta Google. Erro: '.$e->getMessage()]);
         }
         $email = strtolower($googleUser->getEmail());

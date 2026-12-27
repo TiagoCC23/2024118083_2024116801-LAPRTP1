@@ -7,7 +7,7 @@ use App\Models\Sala;
 use Carbon\Carbon;
 use RuntimeException;
 
-class Importador
+class ImportadorService
 {
     public function importar(string $caminho): int
     {

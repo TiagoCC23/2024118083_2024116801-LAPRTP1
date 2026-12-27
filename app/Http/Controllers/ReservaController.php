@@ -9,13 +9,14 @@ use App\Models\Sala;
 use App\Enums\EstadoReserva;
 use App\Mail\ReservaCriada;
 use App\Mail\ReservaAprovada;
+use App\Services\ReservaService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use App\Services\Importador;
+use App\Services\ImportadorService;
 use RuntimeException;
 
 class ReservaController extends Controller
@@ -129,7 +130,7 @@ class ReservaController extends Controller
 
         return back()->with('success', 'Estado da reserva atualizado!');
     }
-    public function importarCsv(Request $request, Importador $importador)
+    public function importarCsv(Request $request, ImportadorService $importador)
     {
         $request->validate([
             'ficheiros'   => ['required', 'array'],
@@ -195,23 +196,16 @@ class ReservaController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, ReservaService $reservaService)
     {
         $validatedData = $request->validate($this->rules());
 
-        $reserva = Reserva::create([
-            'data' => $validatedData['data'],
-            'quantidade_pessoas' => $validatedData['quantidade_pessoas'],
-            'tipo_de_uso' => $validatedData['tipo_de_uso'],
-            'sala_id'  => $validatedData['sala_id'],
-            'utilizador_id'  => Auth::id(),
-            'estado' => EstadoReserva::Pendente,
-        ]);
+        $resultado = $reservaService->criar($request->user(), $validatedData);
 
-        $reserva->horarios()->sync($validatedData['horarios']);
-        $reserva->load(['utilizador', 'sala', 'horarios']);
-
-        Mail::to($request->user()->email)->send(new ReservaCriada($reserva));
+        if (!$resultado['email_enviado']) {
+            return redirect()->route('reservas.index')
+                ->with('error', 'Reserva criada, mas não foi possível enviar o email de confirmação.');
+        }
 
         return redirect()->route('reservas.index')->with('ok', 'Reserva criada com sucesso!');
     }
