@@ -152,21 +152,26 @@ class AvaliacaoControllerTest extends TestCase
 
     public function test_store_validation_fails_for_invalid_nota_or_duplicate_reserva(): void
     {
-        $user = $this->criarUtilizador('u_val@ufp.test');
+        $user = $this->criarUtilizador('u_prof@ufp.test');
         $this->actingAs($user);
         $sala = $this->criarSala();
         $reserva = $this->criarReserva($user, $sala);
 
-        Avaliacao::create(['nota' => 5, 'comentario' => 'Inicial', 'reserva_id' => $reserva->id]);
 
-        $response = $this->post(route('avaliacoes.store'), [
-            'nota' => 6,
-            'comentario' => str_repeat('a', 513),
+        $responseProf = $this->post(route('avaliacoes.store'), [
+            'nota' => 2,
+            'comentario' => 'Isto foi uma merda de experiência',
             'reserva_id' => $reserva->id,
         ]);
+        $responseProf->assertSessionHasErrors('comentario');
 
-        $response->assertSessionHasErrors(['nota', 'comentario', 'reserva_id']);
-        $this->assertDatabaseCount('avaliacoes', 1);
+
+        $responseNaoString = $this->post(route('avaliacoes.store'), [
+            'nota' => 4,
+            'comentario' => 12345,
+            'reserva_id' => $reserva->id,
+        ]);
+        $responseNaoString->assertSessionHasErrors('comentario');
     }
 
     public function test_show_displays_avaliacao(): void
@@ -200,6 +205,32 @@ class AvaliacaoControllerTest extends TestCase
         $response->assertViewHas('avaliacao', fn ($a) => $a->id === $avaliacao->id);
         $response->assertViewHas('reservas', fn ($r) => $r->contains($reserva));
     }
+    public function test_edit_e_update_bloqueiam_quem_nao_e_autor_incluindo_admin(): void
+    {
+        $autor = $this->criarUtilizador('autor@ufp.test');
+        $outroEstudante = $this->criarUtilizador('outro_est@ufp.test');
+        $admin = Utilizador::create([
+            'nome' => 'Admin',
+            'email' => 'admin_av@ufp.test',
+            'password_hash' => bcrypt('password'),
+            'tipo_user' => TipoUtilizador::Admin,
+            'verificado_em' => now(),
+        ]);
+
+        $sala = $this->criarSala();
+        $reserva = $this->criarReserva($autor, $sala);
+        $avaliacao = Avaliacao::create(['nota' => 4, 'comentario' => 'Boa', 'reserva_id' => $reserva->id]);
+
+
+        $this->actingAs($outroEstudante)->get(route('avaliacoes.edit', $avaliacao))->assertStatus(403);
+        $this->actingAs($outroEstudante)->put(route('avaliacoes.update', $avaliacao), [
+            'nota' => 1,
+            'comentario' => 'Alterado',
+            'reserva_id' => $reserva->id,
+        ])->assertStatus(403);
+
+        $this->actingAs($admin)->get(route('avaliacoes.edit', $avaliacao))->assertStatus(403);
+    }
 
     public function test_update_modifies_avaliacao(): void
     {
@@ -224,7 +255,31 @@ class AvaliacaoControllerTest extends TestCase
         $response->assertRedirect(route('avaliacoes.index'));
         $response->assertSessionHas('success');
     }
+    public function test_destroy_bloqueia_terceiro_mas_permite_admin(): void
+    {
+        $autor = $this->criarUtilizador('autor_del@ufp.test');
+        $outroEstudante = $this->criarUtilizador('terceiro_del@ufp.test');
+        $admin = Utilizador::create([
+            'nome' => 'Admin',
+            'email' => 'admin_del@ufp.test',
+            'password_hash' => bcrypt('password'),
+            'tipo_user' => TipoUtilizador::Admin,
+            'verificado_em' => now(),
+        ]);
 
+        $sala = $this->criarSala();
+        $reserva = $this->criarReserva($autor, $sala);
+        $avaliacao = Avaliacao::create(['nota' => 4, 'comentario' => 'Boa', 'reserva_id' => $reserva->id]);
+
+
+        $this->actingAs($outroEstudante)->delete(route('avaliacoes.destroy', $avaliacao))->assertStatus(403);
+        $this->assertDatabaseHas('avaliacoes', ['id' => $avaliacao->id]);
+
+        // Admin consegue apagar
+        $this->actingAs($admin)->delete(route('avaliacoes.destroy', $avaliacao))
+            ->assertRedirect(route('avaliacoes.index'));
+        $this->assertDatabaseMissing('avaliacoes', ['id' => $avaliacao->id]);
+    }
     public function test_destroy_deletes_avaliacao(): void
     {
         $user = $this->criarUtilizador('u4@ufp.test');

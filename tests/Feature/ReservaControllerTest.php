@@ -15,6 +15,10 @@ use App\Models\Utilizador;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
+use App\Services\Importador;
+use Illuminate\Http\UploadedFile;
+use Mockery;
+use RuntimeException;
 
 class ReservaControllerTest extends TestCase
 {
@@ -493,5 +497,124 @@ class ReservaControllerTest extends TestCase
         $this->put(route('reservas.update', 9999), [])->assertStatus(404);
         $this->delete(route('reservas.destroy', 9999))->assertStatus(404);
         $this->patch(route('reservas.alterarEstado', 9999), [])->assertStatus(404);
+    }
+    public function test_create_preenche_mapa_de_ocupados_quando_existem_reservas_ativas(): void
+    {
+        $user = $this->criarUtilizador('mapa@ufp.edu.pt');
+        $sala = $this->criarSala('Sala Mapa');
+        $horario = Horario::create(['hora_inicio' => '09:00:00', 'hora_fim' => '10:00:00']);
+        $data = $this->diaUtilFrente(3);
+
+        $reserva = Reserva::create([
+            'data' => $data,
+            'quantidade_pessoas' => 2,
+            'estado' => EstadoReserva::Confirmada,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'utilizador_id' => $user->id,
+        ]);
+        $reserva->horarios()->attach($horario->id);
+
+        //  (mapaOcupados)
+        $this->actingAs($user)
+            ->get(route('reservas.create', ['data' => $data]))
+            ->assertStatus(200)
+            ->assertViewHas('ocupados', function ($ocupados) use ($data, $sala, $horario) {
+                return isset($ocupados[$data][$sala->id])
+                    && in_array($horario->id, $ocupados[$data][$sala->id], true);
+            });
+    }
+
+    public function test_store_valida_horarios_nao_array_nao_consecutivos_e_conflitos(): void
+    {
+        $user = $this->criarUtilizador('validacoes_av@ufp.edu.pt');
+        $this->actingAs($user);
+
+        $sala = $this->criarSala('Sala Conflito', 20);
+        $h1 = Horario::create(['hora_inicio' => '08:00:00', 'hora_fim' => '09:00:00']);
+        $h2 = Horario::create(['hora_inicio' => '09:00:00', 'hora_fim' => '10:00:00']);
+        $h3 = Horario::create(['hora_inicio' => '10:00:00', 'hora_fim' => '11:00:00']);
+        $data = $this->diaUtilFrente(2);
+
+        //  (!is_array($value))
+        $this->post(route('reservas.store'), [
+            'data' => $data,
+            'quantidade_pessoas' => 2,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'horarios' => 'nao-e-array',
+        ])->assertSessionHasErrors('horarios');
+
+        // (horários não consecutivos: 08-09 e 10-11)
+        $this->post(route('reservas.store'), [
+            'data' => $data,
+            'quantidade_pessoas' => 2,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'horarios' => [$h1->id, $h3->id],
+        ])->assertSessionHasErrors('horarios');
+
+        // (conflito de horário na mesma sala e dia)
+        $existente = Reserva::create([
+            'data' => $data,
+            'quantidade_pessoas' => 2,
+            'estado' => EstadoReserva::Pendente,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'utilizador_id' => $user->id,
+        ]);
+        $existente->horarios()->attach($h2->id);
+
+        $this->post(route('reservas.store'), [
+            'data' => $data,
+            'quantidade_pessoas' => 2,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'horarios' => [$h2->id],
+        ])->assertSessionHasErrors('horarios');
+    }
+
+    public function test_importar_csv_respeita_permissoes_validacao_e_processa_ficheiros(): void
+    {
+        $estudante = $this->criarUtilizador('est_csv@ufp.edu.pt');
+        $admin = $this->criarUtilizador('admin_csv@ufp.edu.pt', TipoUtilizador::Admin);
+
+        // Estudante não pode importar
+        $this->actingAs($estudante)->post(route('reservas.importar'), [])->assertStatus(403);
+
+        // Validação de ficheiro inválido / ausente
+        $this->actingAs($admin)->post(route('reservas.importar'), [])
+            ->assertSessionHasErrors('ficheiros');
+
+        $this->actingAs($admin)->post(route('reservas.importar'), [
+            'ficheiros' => [UploadedFile::fake()->create('doc.pdf', 10, 'application/pdf')],
+        ])->assertSessionHasErrors('ficheiros.0');
+
+        // (sucesso parcial com ficheiro válido + erro num segundo ficheiro)
+        $csvOk = UploadedFile::fake()->createWithContent('ok.csv', "Designação do Espaço;Sala 101\nData de Início;Data de Fim\n");
+        $csvErro = UploadedFile::fake()->createWithContent('erro.csv', "Data de Início;Data de Fim\n");
+
+        $importadorMock = Mockery::mock(Importador::class);
+        $importadorMock->shouldReceive('importar')
+            ->twice()
+            ->andReturnUsing(function (string $caminho) use ($csvOk) {
+                if ($caminho === $csvOk->getRealPath()) {
+                    return 5;
+                }
+                throw new RuntimeException('Sala não encontrada');
+            });
+        $this->app->instance(Importador::class, $importadorMock);
+
+        $response = $this->actingAs($admin)
+            ->from(route('reservas.index'))
+            ->post(route('reservas.importar'), [
+                'ficheiros' => [$csvOk, $csvErro],
+            ]);
+
+        $response->assertRedirect(route('reservas.index'));
+        $response->assertSessionHas(
+            'success',
+            'Importação concluída com sucesso: 5 ocupações processadas. Ignorados: erro.csv (Sala não encontrada)'
+        );
     }
 }

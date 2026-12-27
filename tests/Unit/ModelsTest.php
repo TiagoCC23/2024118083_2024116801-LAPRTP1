@@ -15,6 +15,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
+use App\Models\Reserva_Horario;
 
 class ModelsTest extends TestCase
 {
@@ -242,5 +243,102 @@ class ModelsTest extends TestCase
         $this->assertInstanceOf(Sala::class, $ocupacao->sala);
         $this->assertInstanceOf(Carbon::class, $ocupacao->data_inicio);
         $this->assertInstanceOf(Carbon::class, $ocupacao->data_fim);
+    }
+    public function test_reserva_tipo_de_uso_label(): void
+    {
+        $reserva = new Reserva();
+
+        $esperados = [
+            'AulaPratica' => 'Aula Prática',
+            'AulaTeorica' => 'Aula Teórica',
+            'Estudo' => 'Estudo',
+            'Defesa' => 'Defesa',
+            'Palestra' => 'Palestra',
+            'Leitura' => 'Leitura',
+            'Outro' => 'Outro',
+            'SalaDeEstudo' => 'SalaDeEstudo',
+        ];
+
+        foreach ($esperados as $valor => $label) {
+            $reserva->tipo_de_uso = $valor;
+            $this->assertSame($label, $reserva->tipo_de_uso_label);
+        }
+    }
+
+    public function test_sala_has_many_ocupacoes_and_tipo_sala_label(): void
+    {
+        $edificio = Edificio::create(['nome' => 'Edificio', 'sigla' => 'ED']);
+        $sala = Sala::create([
+            'nome_numero' => 'Sala 1',
+            'capacidade_maxima' => 20,
+            'tipo_sala' => 'SalaDeAula',
+            'disponibilidade' => 'disponivel',
+            'piso' => 1,
+            'edificio_id' => $edificio->id,
+        ]);
+        $ocupacao = Ocupacao::create([
+            'data_inicio' => now(),
+            'data_fim' => now()->addHour(),
+            'tipo_ocupacao' => 'Aula',
+            'estado' => 'Confirmada',
+            'sala_id' => $sala->id,
+        ]);
+
+        $this->assertTrue($sala->ocupacoes->contains($ocupacao));
+
+        $esperados = [
+            'SalaDeAula' => 'Sala de Aula',
+            'Normal' => 'Sala de Aula',
+            'Trabalho' => 'Trabalho',
+            'Exame' => 'Exame',
+            'SalaDeEstudo' => 'Sala de Estudo',
+            'Laboratorio' => 'Laboratório',
+            'SalaoNobre' => 'Salão Nobre',
+            'Outro' => 'Outro',
+            'Auditorio' => 'Auditorio',
+        ];
+
+        foreach ($esperados as $valor => $label) {
+            $sala->tipo_sala = $valor;
+            $this->assertSame($label, $sala->tipo_sala_label);
+        }
+    }
+
+    public function test_reserva_horario_model_relationships(): void
+    {
+        $edificio = Edificio::create(['nome' => 'Edificio', 'sigla' => 'ED']);
+        $sala = Sala::create([
+            'nome_numero' => 'Sala 1',
+            'capacidade_maxima' => 20,
+            'tipo_sala' => 'SalaDeAula',
+            'disponibilidade' => 'disponivel',
+            'piso' => 1,
+            'edificio_id' => $edificio->id,
+        ]);
+        $user = Utilizador::create([
+            'nome' => 'Test',
+            'email' => 'rh@ufp.pt',
+            'password_hash' => 'hash',
+            'tipo_user' => 'estudante',
+        ]);
+        $reserva = Reserva::create([
+            'data' => now()->toDateString(),
+            'quantidade_pessoas' => 1,
+            'estado' => EstadoReserva::Pendente,
+            'tipo_de_uso' => 'Outro',
+            'sala_id' => $sala->id,
+            'utilizador_id' => $user->id,
+        ]);
+        $horario = Horario::create(['hora_inicio' => '10:00:00', 'hora_fim' => '11:00:00']);
+
+        $pivot = Reserva_Horario::create([
+            'reserva_id' => $reserva->id,
+            'horario_id' => $horario->id,
+        ]);
+
+        $this->assertInstanceOf(Reserva::class, $pivot->reserva);
+        $this->assertInstanceOf(Horario::class, $pivot->horario);
+        $this->assertSame($reserva->id, $pivot->reserva->id);
+        $this->assertSame($horario->id, $pivot->horario->id);
     }
 }
