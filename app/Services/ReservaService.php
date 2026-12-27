@@ -73,32 +73,45 @@ class ReservaService
             'email_enviado' => $emailEnviado,
         ];
     }
-    public function atualizar(Reserva $reserva, array $dados, Utilizador $utilizador): array
+    public function atualizar(Reserva $reserva, array $dados, Utilizador $utilizador): Reserva
     {
-        /*Impede a edição de uma reserva para um feriado*/
         $data = Carbon::parse($dados['data']);
         $this->validarDiaNormal($data, $utilizador);
 
-        /* Atualiza a reserva e a reserva_horario */
-        $reserva->DB::transaction(function () use ($reserva, $dados) {
-            $reserva->update([
-                'data' => $dados['data'],
-                'quantidade_pessoas' => $dados['quantidade_pessoas'],
-                'tipo_de_uso' => $dados['tipo_de_uso'],
-                'sala_id' => $dados['sala_id'],
-            ]);
+        $campos = [
+            'data'               => $dados['data'],
+            'quantidade_pessoas' => $dados['quantidade_pessoas'],
+            'tipo_de_uso'        => $dados['tipo_de_uso'],
+            'sala_id'            => $dados['sala_id'],
+        ];
+
+        /* Só o admin pode alterar o estado através da edição */
+        if ($utilizador->isAdmin() && isset($dados['estado'])) {
+            $campos['estado'] = $dados['estado'];
+        }
+
+        $reserva = DB::transaction(function () use ($reserva, $campos, $dados) {
+            $reserva->update($campos);
             $reserva->horarios()->sync($dados['horarios']);
+
             return $reserva;
         });
-        /* Carrega as relações para depois devolver o JSON*/
+
         $reserva->load(['utilizador', 'sala', 'horarios']);
 
-        Log::info('Reserva atualizada.', [
-            'reserva_id' => $reserva->id,
+        $contextoLog = [
+            'reserva_id'    => $reserva->id,
             'utilizador_id' => $utilizador->id,
-            'sala_id' => $reserva->sala_id,
-            'data' => $data->toDateString(),
-        ]);
+            'sala_id'       => $reserva->sala_id,
+            'data'          => $data->toDateString(),
+        ];
+
+        if (isset($campos['estado'])) {
+            $contextoLog['estado'] = $campos['estado'];
+        }
+
+        Log::info('Reserva atualizada.', $contextoLog);
+
         return $reserva;
     }
     private function validarDiaNormal(Carbon $data, Utilizador $utilizador): void{

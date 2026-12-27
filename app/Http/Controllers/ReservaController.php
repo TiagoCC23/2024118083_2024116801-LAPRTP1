@@ -239,26 +239,14 @@ class ReservaController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(ReservaRequest $request, Reserva $reserva)
+    public function update(ReservaRequest $request, Reserva $reserva, ReservaService $reservaService)
     {
         Gate::authorize('update', $reserva);
-        $validatedData = $request->validated();
 
-        $dados = [
-            'data'               => $validatedData['data'],
-            'quantidade_pessoas' => $validatedData['quantidade_pessoas'],
-            'tipo_de_uso'        => $validatedData['tipo_de_uso'],
-            'sala_id'            => $validatedData['sala_id'],
-        ];
+        $reservaService->atualizar($reserva, $request->validated(), $request->user());
 
-        if (Auth::user()->isAdmin() && isset($validatedData['estado'])) {
-            $dados['estado'] = $validatedData['estado'];
-        }
-
-        $reserva->update($dados);
-        $reserva->horarios()->sync($validatedData['horarios']);
-
-        return redirect()->route('reservas.index')->with('ok', 'Reserva atualizada com sucesso!');
+        return redirect()->route('reservas.index')
+            ->with('ok', 'Reserva atualizada com sucesso!');
     }
 
     /**
