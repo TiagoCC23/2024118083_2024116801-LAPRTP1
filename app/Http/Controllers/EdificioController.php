@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Validation\Rule;
 use App\Models\Edificio;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
 
 class EdificioController extends Controller
@@ -83,8 +85,35 @@ class EdificioController extends Controller
      */
     public function destroy(Edificio $edificio)
     {
-        $edificio->delete();
-        return redirect()->route('edificios.index')
-            ->with('success', 'Registo apagado com sucesso');
+        /* Tentativa de apagar uma edifícios com salas*/
+        if ($edificio->salas()->exists()) {
+            Log::warning('Tentativa de eliminar edifício com salas associadas.', [
+                'edificio_id'   => $edificio->id,
+                'utilizador_id' => auth()->id(),
+            ]);
+
+            return back()->with('error', 'Não é possível apagar este edifício porque ainda tem salas associadas.');
+        }
+
+        try {
+            $id = $edificio->id;
+            $edificio->delete();
+
+            Log::info('Edifício eliminado.', [
+                'edificio_id'   => $id,
+                'utilizador_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('edificios.index')
+                ->with('success', 'Registo apagado com sucesso');
+        } catch (QueryException $e) {
+            Log::warning('Falha ao eliminar edifício.', [
+                'edificio_id'       => $edificio->id,
+                'utilizador_id' => auth()->id(),
+                'erro'          => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Não é possível apagar este edifício porque existem registos associados.');
+        }
     }
 }

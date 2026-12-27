@@ -25,6 +25,14 @@ class AuthController extends Controller{
         $dados = $request->validate(['email'=>['required', 'email'],
                                      'password'=>['required'],]);
         if(!Auth::attempt($dados)){ /*Caso ele falhe na autenticaçao, ele volta a onde estavamos e */
+            Log::info('Login efetuado.', [
+                'utilizador_id' => auth()->id(),
+                'ip'            => $request->ip(),
+            ]);
+            Log::warning('Tentativa de login falhada.', [
+                'email' => $request->input('email'),
+                'ip'    => $request->ip(),
+            ]);
             return back()->withErrors(['email' => 'Dados Inválidos.'])->onlyInput('email');
         }
         $request->session()->regenerate(); /* evita que a sessão fique fixa **/
