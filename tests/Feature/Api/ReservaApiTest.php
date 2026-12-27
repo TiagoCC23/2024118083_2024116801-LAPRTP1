@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\Disponibilidade;
 use App\Enums\EstadoReserva;
 use App\Enums\TipoUtilizador;
+use App\Mail\ReservaAprovada;
 use App\Models\Edificio;
 use App\Models\Horario;
 use App\Models\Reserva;
@@ -58,6 +59,7 @@ class ReservaApiTest extends TestCase
     {
         $this->getJson('/api/reservas')->assertStatus(401);
         $this->postJson('/api/reservas', [])->assertStatus(401);
+        $this->postJson('/api/logout')->assertStatus(401);
     }
 
     public function test_login_devolve_token_e_rejeita_credenciais_invalidas(): void
@@ -75,6 +77,27 @@ class ReservaApiTest extends TestCase
         ])
             ->assertStatus(200)
             ->assertJsonStructure(['token', 'token_type', 'user' => ['id', 'nome', 'email', 'tipo_user']]);
+    }
+
+    public function test_logout_revoga_o_token_atual(): void
+    {
+        $user = $this->criarUtilizador('logout@ufp.test');
+        $token = $user->createToken('api')->plainTextToken;
+
+        $this->assertDatabaseCount('personal_access_tokens', 1);
+
+        $this->withToken($token)
+            ->postJson('/api/logout')
+            ->assertNoContent();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+
+        // Limpa o cache do guard na instância de teste para validar nova requisição com o token revogado
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($token)
+            ->getJson('/api/reservas')
+            ->assertStatus(401);
     }
 
     public function test_crud_completo_de_reservas_via_api(): void
@@ -135,5 +158,55 @@ class ReservaApiTest extends TestCase
         Sanctum::actingAs($user);
         $this->deleteJson("/api/reservas/{$reservaId}")->assertStatus(204);
         $this->assertDatabaseMissing('reservas', ['id' => $reservaId]);
+    }
+
+    public function test_alterar_estado_via_api_permite_admin_da_sala_e_nega_estudante(): void
+    {
+        Mail::fake();
+
+        $estudante = $this->criarUtilizador('estudante.estado@ufp.test');
+        $outroEstudante = $this->criarUtilizador('outro.estado@ufp.test');
+        $admin = $this->criarUtilizador('admin.sala@ufp.test', TipoUtilizador::Admin);
+        $sala = $this->criarSala();
+
+        $admin->salasAdministradas()->attach($sala->id);
+
+        $reserva = Reserva::create([
+            'data' => $this->diaUtilFrente(2),
+            'quantidade_pessoas' => 3,
+            'estado' => EstadoReserva::Pendente,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'utilizador_id' => $estudante->id,
+        ]);
+
+        // Estudante (dono) não pode confirmar a reserva -> 403
+        Sanctum::actingAs($estudante);
+        $this->patchJson("/api/reservas/{$reserva->id}/estado", [
+            'estado' => EstadoReserva::Confirmada->value,
+        ])->assertStatus(403);
+
+        // Outro estudante não pode cancelar a reserva -> 403
+        Sanctum::actingAs($outroEstudante);
+        $this->patchJson("/api/reservas/{$reserva->id}/estado", [
+            'estado' => EstadoReserva::Cancelada->value,
+        ])->assertStatus(403);
+
+        Mail::assertNotSent(ReservaAprovada::class);
+
+        // Admin da sala pode confirmar -> 200 e envia email
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/reservas/{$reserva->id}/estado", [
+            'estado' => EstadoReserva::Confirmada->value,
+        ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.estado', EstadoReserva::Confirmada->value);
+
+        $this->assertDatabaseHas('reservas', [
+            'id' => $reserva->id,
+            'estado' => EstadoReserva::Confirmada->value,
+        ]);
+
+        Mail::assertSent(ReservaAprovada::class, fn ($mail) => $mail->hasTo($estudante->email));
     }
 }

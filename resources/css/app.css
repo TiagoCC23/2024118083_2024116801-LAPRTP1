@@ -13,7 +13,6 @@
 
 body {
     --bg-overlay: 0.75;
-    --bg-image: url('/public/images/fundo1.jpg');
 
     background-image:
         linear-gradient(rgba(0, 0, 0, var(--bg-overlay)), rgba(0, 0, 0, var(--bg-overlay))),
@@ -27,13 +26,6 @@ body {
     min-height: 100vh;
     margin: 0;
 }
-
-/* Alteração apenas do caminho da imagem de acordo com a classe no body */
-body.bg-fundo-login     { --bg-image: url('/public/images/fundo1.jpg'); }
-body.bg-fundo-home      { --bg-image: url('/public/images/fundo3.jpg'); }
-body.bg-fundo-reservas  { --bg-image: url('/public/images/fundo4.webp'); }
-body.bg-fundo-salas     { --bg-image: url('/public/images/fundo2.jpg'); }
-body.bg-fundo-horarios  { --bg-image: url('/public/images/fundo3.jpg'); }
 
 .glass-header,
 .glass-footer {
