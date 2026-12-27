@@ -54,7 +54,7 @@ class ReservaPolicy
     public function alterarEstado(Utilizador $u, Reserva $r, EstadoReserva $novoEstado): bool
     {
         /* O admin pode alterar o estado da reserva á vontade (aprova ou rejeita) */
-        if($u->isAdmin()){
+        if($this->adminDaSala($u, $r)){
             return in_array($novoEstado,
                 [EstadoReserva::Confirmada,
                  EstadoReserva::Rejeitada,

@@ -7,9 +7,9 @@ use App\Http\Controllers\AuthController;
 use App\Models\Utilizador;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Tests\TestCase;
 use Laravel\Socialite\Facades\Socialite;
 use Mockery;
+use Tests\TestCase;
 
 class AuthControllerTest extends TestCase
 {
