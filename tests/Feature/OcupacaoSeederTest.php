@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\Edificio;
 use App\Models\Ocupacao;
 use App\Models\Sala;
-use App\Services\Importador;
+use App\Services\ImportadorService;
 use Database\Seeders\EdificioSeeder;
 use Database\Seeders\OcupacaoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,13 +72,13 @@ class OcupacaoSeederTest extends TestCase
         file_put_contents($ficheiroTmp, "Data de Início;Data de Fim\n");
 
         try {
-            $importadorMock = Mockery::mock(Importador::class);
+            $importadorMock = Mockery::mock(ImportadorService::class);
             $importadorMock->shouldReceive('importar')
                 ->once()
                 ->with(Mockery::on(fn ($path) => basename($path) === 'teste_ocupacoes.csv'))
                 ->andReturn(10);
 
-            $this->app->instance(Importador::class, $importadorMock);
+            $this->app->instance(ImportadorService::class, $importadorMock);
 
             OcupacaoSeeder::$diretorioCustom = $dirTmp;
             $this->seed(OcupacaoSeeder::class);

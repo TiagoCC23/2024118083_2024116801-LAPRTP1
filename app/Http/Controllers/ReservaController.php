@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ReservaRequest;
 use App\Models\Edificio;
 use App\Models\Horario;
 use App\Models\Reserva;
@@ -9,13 +10,14 @@ use App\Models\Sala;
 use App\Enums\EstadoReserva;
 use App\Mail\ReservaCriada;
 use App\Mail\ReservaAprovada;
+use App\Services\ReservaService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use App\Services\Importador;
+use App\Services\ImportadorService;
 use RuntimeException;
 
 class ReservaController extends Controller
@@ -129,7 +131,7 @@ class ReservaController extends Controller
 
         return back()->with('success', 'Estado da reserva atualizado!');
     }
-    public function importarCsv(Request $request, Importador $importador)
+    public function importarCsv(Request $request, ImportadorService $importador)
     {
         $request->validate([
             'ficheiros'   => ['required', 'array'],
@@ -195,23 +197,16 @@ class ReservaController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(ReservaRequest $request, ReservaService $reservaService)
     {
-        $validatedData = $request->validate($this->rules());
+        $validatedData = $request->validated();
 
-        $reserva = Reserva::create([
-            'data' => $validatedData['data'],
-            'quantidade_pessoas' => $validatedData['quantidade_pessoas'],
-            'tipo_de_uso' => $validatedData['tipo_de_uso'],
-            'sala_id'  => $validatedData['sala_id'],
-            'utilizador_id'  => Auth::id(),
-            'estado' => EstadoReserva::Pendente,
-        ]);
+        $resultado = $reservaService->criar($request->user(), $validatedData);
 
-        $reserva->horarios()->sync($validatedData['horarios']);
-        $reserva->load(['utilizador', 'sala', 'horarios']);
-
-        Mail::to($request->user()->email)->send(new ReservaCriada($reserva));
+        if (!$resultado['email_enviado']) {
+            return redirect()->route('reservas.index')
+                ->with('error', 'Reserva criada, mas não foi possível enviar o email de confirmação.');
+        }
 
         return redirect()->route('reservas.index')->with('ok', 'Reserva criada com sucesso!');
     }
@@ -244,26 +239,14 @@ class ReservaController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Reserva $reserva)
+    public function update(ReservaRequest $request, Reserva $reserva, ReservaService $reservaService)
     {
         Gate::authorize('update', $reserva);
-        $validatedData = $request->validate($this->rules($reserva));
 
-        $dados = [
-            'data'               => $validatedData['data'],
-            'quantidade_pessoas' => $validatedData['quantidade_pessoas'],
-            'tipo_de_uso'        => $validatedData['tipo_de_uso'],
-            'sala_id'            => $validatedData['sala_id'],
-        ];
+        $reservaService->atualizar($reserva, $request->validated(), $request->user());
 
-        if (Auth::user()->isAdmin() && isset($validatedData['estado'])) {
-            $dados['estado'] = $validatedData['estado'];
-        }
-
-        $reserva->update($dados);
-        $reserva->horarios()->sync($validatedData['horarios']);
-
-        return redirect()->route('reservas.index')->with('ok', 'Reserva atualizada com sucesso!');
+        return redirect()->route('reservas.index')
+            ->with('ok', 'Reserva atualizada com sucesso!');
     }
 
     /**

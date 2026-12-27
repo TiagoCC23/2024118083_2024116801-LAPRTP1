@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Services\Importador;
+use App\Services\ImportadorService;
 use Illuminate\Console\Command;
 use RuntimeException;
 
@@ -11,7 +11,7 @@ class ImportarOcupacoes extends Command
     protected $signature = 'ocupacoes:importar {ficheiro}';
     protected $description = 'Importa o CSV de ocupação de um espaço';
 
-    public function handle(Importador $importador): int
+    public function handle(ImportadorService $importador): int
     {
         try {
             $n = $importador->importar($this->argument('ficheiro'));

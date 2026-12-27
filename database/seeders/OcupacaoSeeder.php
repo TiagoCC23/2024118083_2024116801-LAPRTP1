@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Ocupacao;
 use App\Models\Sala;
-use App\Services\Importador;
+use App\Services\ImportadorService;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -23,7 +23,7 @@ class OcupacaoSeeder extends Seeder
         $ficheirosCsv = is_dir($diretorio) ? (glob($diretorio . '/*.csv') ?: []) : [];
 
         if (!empty($ficheirosCsv)) {
-            $importador = app(Importador::class);
+            $importador = app(ImportadorService::class);
             $totalImportadas = 0;
 
             foreach ($ficheirosCsv as $ficheiro) {
