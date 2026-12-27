@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\EstadoReserva;
 use App\Mail\ReservaCriada;
+use App\Mail\ReservaAprovada;
 use App\Models\Ocupacao;
 use App\Models\Reserva;
 use App\Models\Utilizador;
@@ -73,8 +74,17 @@ class ReservaService
             'email_enviado' => $emailEnviado,
         ];
     }
+    /**
+     * Atualiza uma reserva existente e os seus horários associados.
+     *
+     * @param Reserva    $reserva    A reserva que já existe na BD (vinda do route model binding)
+     * @param array      $dados      Os dados já validados pelo ReservaRequest ($request->validated())
+     * @param Utilizador $utilizador Quem está a fazer a edição ($request->user())
+     * @return Reserva               A reserva já atualizada e com as relações carregadas
+     */
     public function atualizar(Reserva $reserva, array $dados, Utilizador $utilizador): Reserva
     {
+        /* Impede editar uma reserva para um feriado */
         $data = Carbon::parse($dados['data']);
         $this->validarDiaNormal($data, $utilizador);
 
@@ -90,6 +100,7 @@ class ReservaService
             $campos['estado'] = $dados['estado'];
         }
 
+        /* Atualiza a reserva e a tabela reserva_horario*/
         $reserva = DB::transaction(function () use ($reserva, $campos, $dados) {
             $reserva->update($campos);
             $reserva->horarios()->sync($dados['horarios']);
@@ -97,6 +108,7 @@ class ReservaService
             return $reserva;
         });
 
+        /* Carrega as relações para API*/
         $reserva->load(['utilizador', 'sala', 'horarios']);
 
         $contextoLog = [
@@ -113,6 +125,52 @@ class ReservaService
         Log::info('Reserva atualizada.', $contextoLog);
 
         return $reserva;
+    }
+
+    /**
+     * Altera o estado de uma reserva (aprovar, rejeitar, cancelar, etc.).
+     * Não usa DB::transaction() porque é um único UPDATE numa tabela só (já é atómico).
+     *
+     * @return array{reserva: Reserva, email_enviado: bool}
+     */
+    public function alterarEstado(Reserva $reserva, EstadoReserva $novoEstado, Utilizador $admin): array
+    {
+        /* Guarda o estado anterior da reserva antes do update para ficar no log de onde -> para onde mudou*/
+        $estadoAnterior = $reserva->estado;
+
+        $reserva->update(['estado' => $novoEstado]);
+
+        Log::info('Estado da reserva alterado.', [
+            'reserva_id'      => $reserva->id,
+            'estado_anterior' => $estadoAnterior instanceof EstadoReserva ? $estadoAnterior->value : $estadoAnterior,
+            'estado_novo'     => $novoEstado->value,
+            'admin_id'        => $admin->id,
+        ]);
+
+
+        $emailEnviado = true; /* Começa a true e só muda para false se o SMTP falhar na tentativa de envio de um email */
+
+        if ($novoEstado === EstadoReserva::Confirmada) {
+            $reserva->load(['utilizador', 'sala', 'horarios']);
+
+            try {
+                Mail::to($reserva->utilizador->email)->send(new ReservaAprovada($reserva));
+            } catch (\Throwable $e) {
+                $emailEnviado = false;
+
+                Log::error('Estado atualizado para confirmada, mas falhou o envio do email de aprovação.', [
+                    'reserva_id'    => $reserva->id,
+                    'utilizador_id' => $reserva->utilizador_id,
+                    'admin_id'      => $admin->id,
+                    'erro'          => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return [
+            'reserva'       => $reserva,
+            'email_enviado' => $emailEnviado,
+        ];
     }
     private function validarDiaNormal(Carbon $data, Utilizador $utilizador): void{
         $feriado = $this->feriadosService->getNomeFeriados($data);

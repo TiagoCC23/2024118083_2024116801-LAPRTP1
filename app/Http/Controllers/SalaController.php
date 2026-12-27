@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\Disponibilidade;
 use App\Models\Edificio;
 use App\Models\Sala;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -79,7 +81,11 @@ class SalaController extends Controller
     public function store(Request $request)
     {
         $validateData = $request->validate($this->rules());
-        Sala::create($validateData);
+        $sala=Sala::create($validateData);
+        Log::info('Sala criada.', [
+            'sala_id'       => $sala->id,
+            'utilizador_id' => auth()->id(),
+        ]);
         return redirect()->route('salas.index')->with('success', 'Sala criada com sucesso');
     }
 
@@ -109,6 +115,10 @@ class SalaController extends Controller
     {
         $validadeData = $request->validate($this->rules($sala));
         $sala->update($validadeData);
+        Log::info('Sala atualizada.', [
+            'sala_id'       => $sala->id,
+            'utilizador_id' => auth()->id(),
+        ]);
         return redirect()->route('salas.index')->with('success', 'Atualizado com sucesso');
     }
 
@@ -117,7 +127,36 @@ class SalaController extends Controller
      */
     public function destroy(Sala $sala)
     {
-        $sala->delete();
-        return redirect()->route('salas.index')->with('success', 'Registo apagado com sucesso');
+        /* Tentativa de apagar uma sala com reservas ou ocupações*/
+        if($sala->reservas->exists() || $sala->ocupacoes()->exists()){
+            Log::warning('Tentativa de eliminar sala com registos associados.', [
+                'sala_id'       => $sala->id,
+                'utilizador_id' => auth()->id(),
+            ]);
+
+            return back()->with('error', 'Não é possível apagar esta sala porque ainda tem reservas ou ocupações associadas.');
+        }
+
+        /*Evita cascade deletes*/
+        try {
+            $id = $sala->id;
+            $sala->delete();
+
+            Log::info('Sala eliminada.', [
+                'sala_id'       => $id,
+                'utilizador_id' => auth()->id(),
+            ]);
+
+            return redirect()->route('salas.index')
+                ->with('success', 'Registo apagado com sucesso');
+        } catch (QueryException $e) {
+            Log::warning('Falha ao eliminar sala.', [
+                'sala_id'       => $sala->id,
+                'utilizador_id' => auth()->id(),
+                'erro'          => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Não foi possível apagar esta sala (pode ter registos associados).');
+        }
     }
 }

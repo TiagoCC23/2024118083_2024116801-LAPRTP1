@@ -56,8 +56,7 @@ class FeriadosService{
             'url' => $url,
             'erro' => $e->getMessage(),
         ]);
+        return [];
     }
-
     }
-
 }

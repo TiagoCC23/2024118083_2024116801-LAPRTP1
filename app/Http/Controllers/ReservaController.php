@@ -112,7 +112,7 @@ class ReservaController extends Controller
         return view('reservas.index', compact('reservas'));
     }
 
-    public function alterarEstado(Request $request, Reserva $reserva)
+    public function alterarEstado(Request $request, Reserva $reserva, ReservaService $reservaService)
     {
         $validated = $request->validate([
             'estado' => ['required', Rule::enum(EstadoReserva::class)],
@@ -124,11 +124,11 @@ class ReservaController extends Controller
 
         $reserva->update(['estado' => $novoEstado]);
 
-        if ($novoEstado === EstadoReserva::Confirmada) {
-            $reserva->load(['utilizador', 'sala', 'horarios']);
-            Mail::to($reserva->utilizador->email)->send(new ReservaAprovada($reserva));
-        }
+        $resultado = $reservaService->alterarEstado($reserva, $novoEstado, $request->user());
 
+        if (!$resultado['email_enviado']) {
+            return back()->with('error', 'Estado da reserva atualizado, mas não foi possível enviar o email de aprovação.');
+        }
         return back()->with('success', 'Estado da reserva atualizado!');
     }
     public function importarCsv(Request $request, ImportadorService $importador)

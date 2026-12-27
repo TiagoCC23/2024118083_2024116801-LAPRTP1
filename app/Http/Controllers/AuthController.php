@@ -25,6 +25,14 @@ class AuthController extends Controller{
         $dados = $request->validate(['email'=>['required', 'email'],
                                      'password'=>['required'],]);
         if(!Auth::attempt($dados)){ /*Caso ele falhe na autenticaçao, ele volta a onde estavamos e */
+            Log::info('Login efetuado.', [
+                'utilizador_id' => auth()->id(),
+                'ip'            => $request->ip(),
+            ]);
+            Log::warning('Tentativa de login falhada.', [
+                'email' => $request->input('email'),
+                'ip'    => $request->ip(),
+            ]);
             return back()->withErrors(['email' => 'Dados Inválidos.'])->onlyInput('email');
         }
         $request->session()->regenerate(); /* evita que a sessão fique fixa **/
@@ -33,6 +41,9 @@ class AuthController extends Controller{
     public function logout(Request $request)
     {
         Auth::logout();
+        Log::info('Logout efetuado.', [
+            'utilizador_id' => auth()->id(),
+        ]);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         return redirect()->route('login');
@@ -56,6 +67,10 @@ class AuthController extends Controller{
         ]);
         $request->session()->forget('google_registo');
         Auth::login($utilizador);
+        Log::info('Novo utilizador registado.', [
+            'utilizador_id' => $utilizador->id,
+            'email'         => $utilizador->email,
+        ]);
         $request->session()->regenerate(); /*Regenera a sessao apos a criacao de conta*/
         return redirect()->route('reservas.index');
     }
@@ -100,6 +115,7 @@ class AuthController extends Controller{
                 ]);
             }
             Auth::login($utilizador);
+            Log::info('Login via Google efetuado.', ['utilizador_id' => auth()->id(), 'ip' => request()->ip()]);;
             request()->session()->regenerate();
             return redirect()->intended(route('reservas.index'));
         }
