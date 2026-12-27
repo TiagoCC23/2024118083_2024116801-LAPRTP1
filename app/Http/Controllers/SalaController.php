@@ -81,7 +81,11 @@ class SalaController extends Controller
     public function store(Request $request)
     {
         $validateData = $request->validate($this->rules());
-        Sala::create($validateData);
+        $sala=Sala::create($validateData);
+        Log::info('Sala criada.', [
+            'sala_id'       => $sala->id,
+            'utilizador_id' => auth()->id(),
+        ]);
         return redirect()->route('salas.index')->with('success', 'Sala criada com sucesso');
     }
 
@@ -111,6 +115,10 @@ class SalaController extends Controller
     {
         $validadeData = $request->validate($this->rules($sala));
         $sala->update($validadeData);
+        Log::info('Sala atualizada.', [
+            'sala_id'       => $sala->id,
+            'utilizador_id' => auth()->id(),
+        ]);
         return redirect()->route('salas.index')->with('success', 'Atualizado com sucesso');
     }
 

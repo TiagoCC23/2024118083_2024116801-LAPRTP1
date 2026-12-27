@@ -49,7 +49,11 @@ class EdificioController extends Controller
     public function store(Request $request)
     {
         $validatedData = $request->validate($this->rules());
-        Edificio::create($validatedData);
+        $edificio= Edificio::create($validatedData);
+        Log::info('Edifício criado.', [
+            'edificio_id'   => $edificio->id,
+            'utilizador_id' => auth()->id(),
+        ]);
         return redirect()->route('edificios.index')->with('success', 'Edifício criado com sucesso!');
     }
 
@@ -77,6 +81,10 @@ class EdificioController extends Controller
     {
         $validatedData = $request->validate($this->rules($edificio));
         $edificio -> update($validatedData);
+        Log::info('Edifício atualizado.', [
+            'edificio_id'   => $edificio->id,
+            'utilizador_id' => auth()->id(),
+        ]);
         return redirect()->route('edificios.index')->with('success', 'Atualizado com Sucesso');
     }
 
