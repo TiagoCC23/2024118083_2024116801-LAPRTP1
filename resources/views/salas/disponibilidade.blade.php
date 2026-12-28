@@ -67,9 +67,13 @@
                             <td class="text-white-50">{{ $sala->capacidade_maxima }}</td>
                             <td><x-badge-status :estado="$sala->disponibilidade" /></td>
                             <td class="text-end">
-                                <a href="{{ route('reservas.create', ['data' => $dataRequest]) }}" class="btn-liquid-sm">
-                                    Reservar <i class="bi bi-arrow-right ms-1"></i>
-                                </a>
+                                @if($sala->esta_ocupada)
+                                    <span class="text-white-50 small"></span>
+                                @else
+                                    <a href="{{ route('reservas.create', ['data' => $dataRequest]) }}" class="btn-liquid-sm">
+                                        Reservar <i class="bi bi-arrow-right ms-1"></i>
+                                    </a>
+                                @endif
                             </td>
                         </tr>
                     @empty
