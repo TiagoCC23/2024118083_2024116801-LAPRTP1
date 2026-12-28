@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 use App\Models\Horario;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Log;
 
 class HorarioController extends Controller
 {
@@ -48,7 +49,13 @@ class HorarioController extends Controller
         $validatedData['hora_inicio'] .= ':00';
         $validatedData['hora_fim'] .= ':00';
 
-        Horario::create($validatedData);
+        $horario = Horario::create($validatedData);
+
+        Log::info('Horário criado.', [
+            'horario_id'    => $horario->id,
+            'utilizador_id' => auth()->id(),
+        ]);
+
         return redirect()->route('horarios.index')->with('success', 'Horário criado com sucesso');
     }
 
@@ -79,6 +86,12 @@ class HorarioController extends Controller
         $validatedData['hora_fim'] .= ':00';
 
         $horario->update($validatedData);
+
+        Log::info('Horário atualizado.', [
+            'horario_id'    => $horario->id,
+            'utilizador_id' => auth()->id(),
+        ]);
+
         return redirect()->route('horarios.index')->with('success', 'Atualizado com Sucesso');
     }
 
@@ -87,7 +100,14 @@ class HorarioController extends Controller
      */
     public function destroy(Horario $horario)
     {
+        $id = $horario->id;
         $horario->delete();
+
+        Log::info('Horário eliminado.', [
+            'horario_id'    => $id,
+            'utilizador_id' => auth()->id(),
+        ]);
+
         return redirect()->route('horarios.index')->with('success', 'Registo apagado com sucesso');
     }
 }
