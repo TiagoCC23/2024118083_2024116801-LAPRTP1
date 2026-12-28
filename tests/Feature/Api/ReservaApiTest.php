@@ -16,6 +16,10 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Mockery;
 
 class ReservaApiTest extends TestCase
 {
@@ -103,6 +107,7 @@ class ReservaApiTest extends TestCase
     public function test_crud_completo_de_reservas_via_api(): void
     {
         Mail::fake();
+        Http::fake(['*' => Http::response([], 200)]);
 
         $user = $this->criarUtilizador('dono@ufp.test');
         $outro = $this->criarUtilizador('outro@ufp.test');
@@ -208,5 +213,128 @@ class ReservaApiTest extends TestCase
         ]);
 
         Mail::assertSent(ReservaAprovada::class, fn ($mail) => $mail->hasTo($estudante->email));
+    }
+
+    public function test_store_e_update_via_api_rejeitam_feriado_com_422(): void
+    {
+        Mail::fake();
+
+        $user = $this->criarUtilizador('feriado.api@ufp.test');
+        $sala = $this->criarSala();
+        $h1 = Horario::create(['hora_inicio' => '09:00:00', 'hora_fim' => '10:00:00']);
+
+        $dataFeriado = $this->diaUtilFrente(3);
+        $dataNormal = $this->diaUtilFrente(5);
+        if ($dataNormal === $dataFeriado) {
+            $dataNormal = Carbon::parse($dataNormal)->addDay();
+            if ($dataNormal->isSunday()) {
+                $dataNormal->addDay();
+            }
+            $dataNormal = $dataNormal->toDateString();
+        }
+
+        Http::fake([
+            '*' => Http::response([
+                ['date' => $dataFeriado, 'localName' => 'Feriado Municipal'],
+            ], 200),
+        ]);
+
+        Sanctum::actingAs($user);
+
+        // Store em feriado -> 422
+        $this->postJson('/api/reservas', [
+            'data' => $dataFeriado,
+            'quantidade_pessoas' => 2,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'horarios' => [$h1->id],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['data']);
+
+        $this->assertDatabaseCount('reservas', 0);
+
+        // Store em dia normal -> 201
+        $res = $this->postJson('/api/reservas', [
+            'data' => $dataNormal,
+            'quantidade_pessoas' => 2,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'horarios' => [$h1->id],
+        ])->assertStatus(201);
+
+        $reservaId = $res->json('data.id');
+
+        // Update para feriado -> 422 e mantém data original
+        $this->putJson("/api/reservas/{$reservaId}", [
+            'data' => $dataFeriado,
+            'quantidade_pessoas' => 3,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'horarios' => [$h1->id],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['data']);
+
+        $this->assertDatabaseHas('reservas', [
+            'id' => $reservaId,
+            'quantidade_pessoas' => 2,
+        ]);
+    }
+
+    public function test_falha_no_envio_de_email_nao_devolve_500_na_api_e_regista_log(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+
+        $estudante = $this->criarUtilizador('smtp.estudante@ufp.test');
+        $admin = $this->criarUtilizador('smtp.admin@ufp.test', TipoUtilizador::Admin);
+        $sala = $this->criarSala();
+        $admin->salasAdministradas()->attach($sala->id);
+        $h1 = Horario::create(['hora_inicio' => '09:00:00', 'hora_fim' => '10:00:00']);
+        $data = $this->diaUtilFrente(2);
+
+        Log::spy();
+
+        $pendingMail = Mockery::mock();
+        $pendingMail->shouldReceive('send')
+            ->twice()
+            ->andThrow(new \RuntimeException('SMTP indisponível'));
+
+        Mail::shouldReceive('to')
+            ->twice()
+            ->with($estudante->email)
+            ->andReturn($pendingMail);
+
+        // 1. Store quando SMTP falha -> 201 e meta.email_enviado = false
+        Sanctum::actingAs($estudante);
+        $createRes = $this->postJson('/api/reservas', [
+            'data' => $data,
+            'quantidade_pessoas' => 2,
+            'tipo_de_uso' => 'Estudo',
+            'sala_id' => $sala->id,
+            'horarios' => [$h1->id],
+        ])
+            ->assertStatus(201)
+            ->assertJsonPath('meta.email_enviado', false);
+
+        $reservaId = $createRes->json('data.id');
+        $this->assertDatabaseHas('reservas', ['id' => $reservaId]);
+
+        // 2. AlterarEstado para confirmada quando SMTP falha -> 200 e meta.email_enviado = false
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/reservas/{$reservaId}/estado", [
+            'estado' => EstadoReserva::Confirmada->value,
+        ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.estado', EstadoReserva::Confirmada->value)
+            ->assertJsonPath('meta.email_enviado', false);
+
+        $this->assertDatabaseHas('reservas', [
+            'id' => $reservaId,
+            'estado' => EstadoReserva::Confirmada->value,
+        ]);
+
+        Log::shouldHaveReceived('info')->atLeast()->times(2);
+        Log::shouldHaveReceived('error')->twice();
     }
 }

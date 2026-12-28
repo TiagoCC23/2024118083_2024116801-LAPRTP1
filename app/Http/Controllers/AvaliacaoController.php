@@ -8,6 +8,7 @@ use App\Models\Reserva;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -134,7 +135,14 @@ class AvaliacaoController extends Controller
                 ->withErrors(['reserva_id' => 'Só podes avaliar reservas confirmadas.'])
                 ->withInput();
         }
-        Avaliacao::create($validateData);
+        $avaliacao = Avaliacao::create($validateData);
+        
+        Log::info('Avaliação criada.', [
+            'avaliacao_id'  => $avaliacao->id,
+            'reserva_id'    => $avaliacao->reserva_id,
+            'utilizador_id' => Auth::id(),
+        ]);
+
         return redirect()->route('avaliacoes.index')->with('success', 'Avaliação criada com sucesso');
     }
 
@@ -171,6 +179,13 @@ class AvaliacaoController extends Controller
 
         $validateData = $request->validate($this->rules($avaliacao));
         $avaliacao->update($validateData);
+
+        Log::info('Avaliação atualizada.', [
+            'avaliacao_id'  => $avaliacao->id,
+            'reserva_id'    => $avaliacao->reserva_id,
+            'utilizador_id' => Auth::id(),
+        ]);
+
         return redirect()->route('avaliacoes.index')->with('success', 'Atualizado com Sucesso');
     }
 
@@ -181,7 +196,16 @@ class AvaliacaoController extends Controller
     {
         $this->autorizarEliminacao($avaliacao);
 
+        $id = $avaliacao->id;
+        $reservaId = $avaliacao->reserva_id;
         $avaliacao->delete();
+
+        Log::info('Avaliação eliminada.', [
+            'avaliacao_id'  => $id,
+            'reserva_id'    => $reservaId,
+            'utilizador_id' => Auth::id(),
+        ]);
+
         return redirect()->route('avaliacoes.index')->with('success', 'Registo apagado com sucesso');
     }
 }

@@ -8,17 +8,14 @@ use App\Models\Horario;
 use App\Models\Reserva;
 use App\Models\Sala;
 use App\Enums\EstadoReserva;
-use App\Mail\ReservaCriada;
-use App\Mail\ReservaAprovada;
 use App\Services\ReservaService;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use App\Services\ImportadorService;
 use RuntimeException;
+use Illuminate\Support\Facades\Log;
 
 class ReservaController extends Controller
 {
@@ -191,7 +188,17 @@ class ReservaController extends Controller
     public function destroy(Reserva $reserva)
     {
         Gate::authorize('delete', $reserva);
+
+        $id = $reserva->id;
+        $salaId = $reserva->sala_id;
         $reserva->delete();
+
+        Log::info('Reserva eliminada.', [
+            'reserva_id'    => $id,
+            'sala_id'       => $salaId,
+            'utilizador_id' => Auth::id(),
+        ]);
+
         return redirect()->route('reservas.index')->with('ok', 'Reserva eliminada com sucesso!');
     }
 }

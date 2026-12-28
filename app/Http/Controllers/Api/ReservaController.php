@@ -6,19 +6,23 @@ use App\Enums\EstadoReserva;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReservaRequest;
 use App\Http\Resources\ReservaResource;
-use App\Mail\ReservaAprovada;
-use App\Mail\ReservaCriada;
 use App\Models\Reserva;
+use App\Services\ReservaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Log;
 
 class ReservaController extends Controller
 {
+    public function __construct(
+        private ReservaService $reservaService,
+    ) {
+    }
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $user = $request->user();
@@ -43,23 +47,24 @@ class ReservaController extends Controller
 
     public function store(ReservaRequest $request): JsonResponse
     {
-        $dados = $request->validated();
+        $resultado = $this->reservaService->criar(
+            $request->user(),
+            $request->validated(),
+        );
 
-        $reserva = Reserva::create([
-            'data' => $dados['data'],
-            'quantidade_pessoas' => $dados['quantidade_pessoas'],
-            'tipo_de_uso' => $dados['tipo_de_uso'],
-            'sala_id' => $dados['sala_id'],
-            'utilizador_id' => $request->user()->id,
-            'estado' => EstadoReserva::Pendente,
+        $reserva = $resultado['reserva']->loadMissing([
+            'utilizador',
+            'sala.edificio',
+            'horarios',
+            'avaliacao',
         ]);
 
-        $reserva->horarios()->sync($dados['horarios']);
-        $reserva->load(['utilizador', 'sala.edificio', 'horarios', 'avaliacao']);
-
-        Mail::to($request->user()->email)->send(new ReservaCriada($reserva));
-
         return (new ReservaResource($reserva))
+            ->additional([
+                'meta' => [
+                    'email_enviado' => $resultado['email_enviado'],
+                ],
+            ])
             ->response()
             ->setStatusCode(201);
     }
@@ -75,30 +80,36 @@ class ReservaController extends Controller
     public function update(ReservaRequest $request, Reserva $reserva): ReservaResource
     {
         Gate::authorize('update', $reserva);
-        $dados = $request->validated();
 
-        $atualizacao = [
-            'data' => $dados['data'],
-            'quantidade_pessoas' => $dados['quantidade_pessoas'],
-            'tipo_de_uso' => $dados['tipo_de_uso'],
-            'sala_id' => $dados['sala_id'],
-        ];
+        $reserva = $this->reservaService->atualizar(
+            $reserva,
+            $request->validated(),
+            $request->user(),
+        );
 
-        if ($request->user()->isAdmin() && isset($dados['estado'])) {
-            $atualizacao['estado'] = $dados['estado'];
-        }
-
-        $reserva->update($atualizacao);
-        $reserva->horarios()->sync($dados['horarios']);
-        $reserva->load(['utilizador', 'sala.edificio', 'horarios', 'avaliacao']);
+        $reserva->loadMissing([
+            'utilizador',
+            'sala.edificio',
+            'horarios',
+            'avaliacao',
+        ]);
 
         return new ReservaResource($reserva);
     }
 
-    public function destroy(Reserva $reserva): Response
+    public function destroy(Request $request, Reserva $reserva): Response
     {
         Gate::authorize('delete', $reserva);
+
+        $id = $reserva->id;
+        $salaId = $reserva->sala_id;
         $reserva->delete();
+
+        Log::info('Reserva eliminada via API.', [
+            'reserva_id'    => $id,
+            'sala_id'       => $salaId,
+            'utilizador_id' => $request->user()->id,
+        ]);
 
         return response()->noContent();
     }
@@ -112,13 +123,24 @@ class ReservaController extends Controller
         $novoEstado = EstadoReserva::from($validated['estado']);
         Gate::authorize('alterarEstado', [$reserva, $novoEstado]);
 
-        $reserva->update(['estado' => $novoEstado]);
-        $reserva->load(['utilizador', 'sala.edificio', 'horarios', 'avaliacao']);
+        $resultado = $this->reservaService->alterarEstado(
+            $reserva,
+            $novoEstado,
+            $request->user(),
+        );
 
-        if ($novoEstado === EstadoReserva::Confirmada) {
-            Mail::to($reserva->utilizador->email)->send(new ReservaAprovada($reserva));
-        }
+        $reserva = $resultado['reserva']->loadMissing([
+            'utilizador',
+            'sala.edificio',
+            'horarios',
+            'avaliacao',
+        ]);
 
-        return new ReservaResource($reserva);
+        return (new ReservaResource($reserva))
+            ->additional([
+                'meta' => [
+                    'email_enviado' => $resultado['email_enviado'],
+                ],
+            ]);
     }
 }
