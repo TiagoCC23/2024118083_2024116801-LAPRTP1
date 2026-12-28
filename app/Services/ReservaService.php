@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\EstadoReserva;
 use App\Mail\ReservaCriada;
 use App\Mail\ReservaAprovada;
-use App\Models\Ocupacao;
 use App\Models\Reserva;
 use App\Models\Utilizador;
 use Carbon\Carbon;
