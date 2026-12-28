@@ -18,7 +18,7 @@ class AvaliacaoController extends Controller
         'cabrao', 'cabrão', 'cabra', 'corno', 'idiota', 'imbecil', 'estupido', 'burro',
         'otario', 'otário', 'babaca', 'arrombado', 'desgracado', 'desgraçado', 'bosta', 'cu', 'pila', 'cona',
         'fds', 'pqp', 'fdp', 'vagabundo', 'vagabunda', 'buceta', 'boceta',
-        'ass', 'cunt', 'dick', 'cock', 'pussy', 'poop', 'shit'
+        'ass', 'cunt', 'dick', 'cock', 'pussy', 'poop', 'shit', 'nigga', 'nigger' , 'sybau'
     ];
 
     private function rules(?Avaliacao $avaliacao = null): array
@@ -122,6 +122,18 @@ class AvaliacaoController extends Controller
     public function store(Request $request)
     {
         $validateData = $request->validate($this->rules());
+        $reserva = Reserva::findOrFail($validateData['reserva_id']);
+
+        /* Caso o utilizador em questão não seja o dono da reserva, este não a pode avaliar*/
+        if((int) $reserva->utilizador_id !== (int) Auth::id()) {
+            abort(403, "Não tens permissão para avaliar esta reserva.");
+        }
+        /*Só as reservas que foram 'confirmadas' é que podem ser avaliadas*/
+        if ($reserva->estado !== EstadoReserva::Confirmada) {
+            return back()
+                ->withErrors(['reserva_id' => 'Só podes avaliar reservas confirmadas.'])
+                ->withInput();
+        }
         Avaliacao::create($validateData);
         return redirect()->route('avaliacoes.index')->with('success', 'Avaliação criada com sucesso');
     }
