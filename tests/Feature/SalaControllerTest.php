@@ -8,6 +8,7 @@ use App\Enums\TipoUtilizador;
 use App\Models\Edificio;
 use App\Models\Reserva;
 use App\Models\Sala;
+use App\Models\Horario;
 use App\Models\Utilizador;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -266,32 +267,50 @@ class SalaControllerTest extends TestCase
         $edificio = Edificio::create(['nome' => 'Edificio Teste', 'sigla' => 'ET']);
         $dataAlvo = now()->addDays(2)->toDateString();
 
-        $salaDisponivel = $this->criarSala($edificio, ['nome_numero' => 'Sala Livre', 'capacidade_maxima' => 20]);
+        $h1 = Horario::create(['hora_inicio' => '09:00:00', 'hora_fim' => '10:00:00']);
+        $h2 = Horario::create(['hora_inicio' => '10:00:00', 'hora_fim' => '11:00:00']);
+
+        $salaLivre = $this->criarSala($edificio, ['nome_numero' => 'Sala Livre', 'capacidade_maxima' => 20]);
         $salaPequena = $this->criarSala($edificio, ['nome_numero' => 'Sala Pequena', 'capacidade_maxima' => 5]);
-        $salaOcupadaPendente = $this->criarSala($edificio, ['nome_numero' => 'Sala Pendente', 'capacidade_maxima' => 25]);
-        $salaOcupadaConfirmada = $this->criarSala($edificio, ['nome_numero' => 'Sala Confirmada', 'capacidade_maxima' => 25]);
+        $salaParcial = $this->criarSala($edificio, ['nome_numero' => 'Sala Parcial', 'capacidade_maxima' => 25]);
+        $salaLotada = $this->criarSala($edificio, ['nome_numero' => 'Sala Lotada', 'capacidade_maxima' => 25]);
         $salaCancelada = $this->criarSala($edificio, ['nome_numero' => 'Sala Cancelada', 'capacidade_maxima' => 25]);
         $salaOutroDia = $this->criarSala($edificio, ['nome_numero' => 'Sala Outro Dia', 'capacidade_maxima' => 25]);
 
-        Reserva::create([
+        // Parcial: ocupa apenas 1 de 2 blocos
+        $rParcial = Reserva::create([
             'data' => $dataAlvo,
             'quantidade_pessoas' => 4,
             'estado' => EstadoReserva::Pendente,
             'tipo_de_uso' => 'SalaDeEstudo',
-            'sala_id' => $salaOcupadaPendente->id,
+            'sala_id' => $salaParcial->id,
             'utilizador_id' => $user->id,
         ]);
+        $rParcial->horarios()->attach([$h1->id]);
 
-        Reserva::create([
+        // Lotada: ocupa todos os blocos (1 pendente + 1 confirmada)
+        $rLotada1 = Reserva::create([
+            'data' => $dataAlvo,
+            'quantidade_pessoas' => 4,
+            'estado' => EstadoReserva::Pendente,
+            'tipo_de_uso' => 'SalaDeEstudo',
+            'sala_id' => $salaLotada->id,
+            'utilizador_id' => $user->id,
+        ]);
+        $rLotada1->horarios()->attach([$h1->id]);
+
+        $rLotada2 = Reserva::create([
             'data' => $dataAlvo,
             'quantidade_pessoas' => 4,
             'estado' => EstadoReserva::Confirmada,
             'tipo_de_uso' => 'SalaDeEstudo',
-            'sala_id' => $salaOcupadaConfirmada->id,
+            'sala_id' => $salaLotada->id,
             'utilizador_id' => $user->id,
         ]);
+        $rLotada2->horarios()->attach([$h2->id]);
 
-        Reserva::create([
+        // Cancelada: ocupa todos os blocos, mas não conta como ocupação ativa
+        $rCancelada = Reserva::create([
             'data' => $dataAlvo,
             'quantidade_pessoas' => 4,
             'estado' => EstadoReserva::Cancelada,
@@ -299,8 +318,10 @@ class SalaControllerTest extends TestCase
             'sala_id' => $salaCancelada->id,
             'utilizador_id' => $user->id,
         ]);
+        $rCancelada->horarios()->attach([$h1->id, $h2->id]);
 
-        Reserva::create([
+        // Outro dia: ocupa todos os blocos, mas noutra data
+        $rOutroDia = Reserva::create([
             'data' => now()->addDays(5)->toDateString(),
             'quantidade_pessoas' => 4,
             'estado' => EstadoReserva::Confirmada,
@@ -308,6 +329,7 @@ class SalaControllerTest extends TestCase
             'sala_id' => $salaOutroDia->id,
             'utilizador_id' => $user->id,
         ]);
+        $rOutroDia->horarios()->attach([$h1->id, $h2->id]);
 
         $response = $this->post(route('salas.disponibilidade'), [
             'data' => $dataAlvo,
@@ -316,20 +338,21 @@ class SalaControllerTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertViewIs('salas.disponibilidade');
-        $response->assertViewHas('salasDisponiveis', function ($salas) use (
-            $salaDisponivel,
-            $salaPequena,
-            $salaOcupadaPendente,
-            $salaOcupadaConfirmada,
-            $salaCancelada,
-            $salaOutroDia
-        ) {
-            return $salas->contains($salaDisponivel)
-                && $salas->contains($salaCancelada)
-                && $salas->contains($salaOutroDia)
-                && !$salas->contains($salaPequena)
-                && !$salas->contains($salaOcupadaPendente)
-                && !$salas->contains($salaOcupadaConfirmada);
+        $response->assertViewHas('salasDisponiveis', function ($salas) {
+            $porNome = $salas->keyBy('nome_numero');
+
+            return !$porNome->has('Sala Pequena')
+                && $porNome->has('Sala Livre')
+                && $porNome->get('Sala Livre')->disponibilidade === Disponibilidade::Disponivel->value
+                && $porNome->get('Sala Livre')->esta_ocupada === false
+                && $porNome->get('Sala Parcial')->disponibilidade === Disponibilidade::Disponivel->value
+                && $porNome->get('Sala Parcial')->esta_ocupada === false
+                && $porNome->get('Sala Lotada')->disponibilidade === Disponibilidade::Ocupado->value
+                && $porNome->get('Sala Lotada')->esta_ocupada === true
+                && $porNome->get('Sala Cancelada')->disponibilidade === Disponibilidade::Disponivel->value
+                && $porNome->get('Sala Cancelada')->esta_ocupada === false
+                && $porNome->get('Sala Outro Dia')->disponibilidade === Disponibilidade::Disponivel->value
+                && $porNome->get('Sala Outro Dia')->esta_ocupada === false;
         });
     }
 
