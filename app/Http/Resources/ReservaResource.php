@@ -11,7 +11,7 @@ class ReservaResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'data' => $this->data?->format('Y-m-d'),
+            'data_reserva' => $this->data?->format('Y-m-d'),
             'quantidade_pessoas' => $this->quantidade_pessoas,
             'tipo_de_uso' => $this->tipo_de_uso,
             'tipo_de_uso_label' => $this->tipo_de_uso_label,

@@ -122,8 +122,6 @@ class ReservaController extends Controller
 
         Gate::authorize('alterarEstado', [$reserva, $novoEstado]);
 
-        $reserva->update(['estado' => $novoEstado]);
-
         $resultado = $reservaService->alterarEstado($reserva, $novoEstado, $request->user());
 
         if (!$resultado['email_enviado']) {

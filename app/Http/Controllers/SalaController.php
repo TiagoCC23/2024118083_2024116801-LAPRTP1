@@ -156,7 +156,7 @@ class SalaController extends Controller
     public function destroy(Sala $sala)
     {
         /* Tentativa de apagar uma sala com reservas ou ocupações*/
-        if($sala->reservas->exists() || $sala->ocupacoes()->exists()){
+        if($sala->reservas()->exists() || $sala->ocupacoes()->exists()){
             Log::warning('Tentativa de eliminar sala com registos associados.', [
                 'sala_id'       => $sala->id,
                 'utilizador_id' => auth()->id(),

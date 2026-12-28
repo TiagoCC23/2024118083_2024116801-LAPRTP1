@@ -407,6 +407,7 @@ class ReservaControllerTest extends TestCase
         $dono = $this->criarUtilizador('dono_reserva@ufp.edu.pt');
         $admin = $this->criarUtilizador('admin_reserva@ufp.edu.pt', TipoUtilizador::Admin);
         $sala = $this->criarSala('Sala 202', 20);
+        $admin->salasAdministradas()->attach($sala->id);
 
         $reserva = Reserva::create([
             'data' => $this->diaUtilFrente(1),
