@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Disponibilidade;
+use App\Enums\EstadoReserva;
+use App\Models\Horario;
 use App\Models\Edificio;
 use App\Models\Sala;
 use Illuminate\Database\QueryException;
@@ -43,13 +45,39 @@ class SalaController extends Controller
             'capacidade_maxima' => 'required|integer|min:0',
         ]);
 
-        $salasDisponiveis = Sala::with('edificio')
-            ->where('capacidade_maxima', '>=', $capacidadeRequest)
-            ->whereDoesntHave('reservas', function ($query) use ($dataRequest) {
+        $totalHorarios = Horario::count(); /* conta a quantidade de blocos de horário que existem num dia*/
+
+        $salasDisponiveis = Sala::with(['edificio',
+            /* Carrega apenas as reservas ativas desse dia e os seus horários*/
+            'reservas' => function ($query) use ($dataRequest) {
                 $query->whereDate('data', $dataRequest)
-                    ->whereIn('estado', ['pendente', 'confirmada']);
+                    ->whereIn('estado', [EstadoReserva::Pendente, EstadoReserva::Confirmada])
+                    ->with('horarios');
+            },
+        ])
+            ->where('capacidade_maxima', '>=', $capacidadeRequest)
+            ->get()
+            ->map(function (Sala $sala) use ($totalHorarios) {
+                $horariosOcupados = $sala->reservas
+                    ->flatMap(fn ($reserva) => $reserva->horarios)
+                    ->pluck('id')
+                    ->unique()
+                    ->count();
+
+                // Proteção extra: só marca como ocupada se existirem horários na tabela
+                $estaOcupada = $totalHorarios > 0 && $horariosOcupados >= $totalHorarios;
+
+                // Altera apenas em memória (sem save()), para não estragar outros dias
+                // Usar ->value funciona quer o Model tenha cast para Enum ou não
+                $sala->disponibilidade = $estaOcupada
+                    ? Disponibilidade::Ocupado->value
+                    : Disponibilidade::Disponivel->value;
+
+                $sala->esta_ocupada = $estaOcupada;
+
+                return $sala;
             })
-            ->get();
+            ->values();
 
         return view('salas.disponibilidade', compact('salasDisponiveis', 'dataRequest', 'capacidadeRequest'));
     }
