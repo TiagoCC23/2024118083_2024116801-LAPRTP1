@@ -17,7 +17,7 @@ class EdificioController extends Controller
     private function rules(?Edificio $edificio = null): array
     {
         return [
-            'nome'  => ['required', 'string', 'max:255', Rule::unique('edificios', 'nome')->ignore($edificio)],
+            'nome'  => ['required', 'string', 'max:100', Rule::unique('edificios', 'nome')->ignore($edificio)],
             'sigla'  => ['required', 'string', 'max:5', Rule::unique('edificios', 'sigla')->ignore($edificio)],
             'imagem' => ['nullable', 'string'],
         ];
