@@ -22,13 +22,8 @@ class AuthController extends Controller{
 
     public function login(Request $request)
     {
-        $dados = $request->validate(['email'=>['required', 'email'],
-                                     'password'=>['required'],]);
+        $dados = $request->validate(['email'=>['required', 'email'],'password'=>['required'],]);
         if(!Auth::attempt($dados)){ /*Caso ele falhe na autenticaçao, ele volta a onde estavamos e */
-            Log::info('Login efetuado.', [
-                'utilizador_id' => auth()->id(),
-                'ip'            => $request->ip(),
-            ]);
             Log::warning('Tentativa de login falhada.', [
                 'email' => $request->input('email'),
                 'ip'    => $request->ip(),
@@ -36,18 +31,31 @@ class AuthController extends Controller{
             return back()->withErrors(['email' => 'Dados Inválidos.'])->onlyInput('email');
         }
         $request->session()->regenerate(); /* evita que a sessão fique fixa **/
+
+        Log::info('Login efetuado.', [
+            'utilizador_id' => auth()->id(),
+            'ip'            => $request->ip(),
+        ]);
+
         return redirect()->intended(route('reservas.index'));
     }
+
     public function logout(Request $request)
     {
+        $utilizadorId = Auth::id(); // tem de vir ANTES de Auth::logout()
+
         Auth::logout();
-        Log::info('Logout efetuado.', [
-            'utilizador_id' => auth()->id(),
-        ]);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        Log::info('Logout efetuado.', [
+            'utilizador_id' => $utilizadorId,
+            'ip'            => $request->ip(),
+        ]);
+
         return redirect()->route('login');
     }
+
     public function signin(Request $request)
     {
         $googleData = $request->session()->get('google_registo');
@@ -76,13 +84,22 @@ class AuthController extends Controller{
     }
     public function deleteAccount(Request $request)
     {
-    $utilizador = $request->user();
-    Auth::logout();
-    $utilizador->delete();
-    $request->session()->invalidate();
-    $request->session()->regenerateToken();
+        $utilizador = $request->user();
+        $utilizadorId = $utilizador->id;
+        $email = $utilizador->email;
 
-    return redirect()->route('salas.index')->with('success', 'Conta apagada com sucesso');
+        Auth::logout();
+        $utilizador->delete();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        Log::info('Conta eliminada.', [
+            'utilizador_id' => $utilizadorId,
+            'email'         => $email,
+            'ip'            => $request->ip(),
+        ]);
+
+        return redirect()->route('salas.index')->with('success', 'Conta apagada com sucesso');
     }
 
     public function redirectToGoogle()

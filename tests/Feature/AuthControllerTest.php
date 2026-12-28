@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Hash;
 use Laravel\Socialite\Facades\Socialite;
 use Mockery;
 use Tests\TestCase;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Log\Events\MessageLogged;
 
 class AuthControllerTest extends TestCase
 {
@@ -102,6 +104,50 @@ class AuthControllerTest extends TestCase
 
         $this->assertGuest();
         $response->assertSessionHasErrors(['email', 'password']);
+    }
+
+    public function test_login_e_logout_registam_logs_com_utilizador_id_correto(): void
+    {
+        $logs = [];
+        Log::listen(function (MessageLogged $event) use (&$logs) {
+            $logs[] = [
+                'level' => $event->level,
+                'message' => $event->message,
+                'context' => $event->context,
+            ];
+        });
+
+        $user = $this->criarUtilizador();
+
+        // Login falhado -> apenas warning, nunca info "Login efetuado."
+        $this->post(route('login'), [
+            'email' => $user->email,
+            'password' => 'wrongpassword',
+        ]);
+
+        $this->assertCount(1, $logs);
+        $this->assertSame('warning', $logs[0]['level']);
+        $this->assertSame('Tentativa de login falhada.', $logs[0]['message']);
+        $this->assertSame($user->email, $logs[0]['context']['email']);
+
+        // Login bem-sucedido -> info com utilizador_id real
+        $this->post(route('login'), [
+            'email' => $user->email,
+            'password' => 'password123',
+        ]);
+
+        $this->assertCount(2, $logs);
+        $this->assertSame('info', $logs[1]['level']);
+        $this->assertSame('Login efetuado.', $logs[1]['message']);
+        $this->assertSame($user->id, $logs[1]['context']['utilizador_id']);
+
+        // Logout -> info com utilizador_id real (não null)
+        $this->post(route('logout'));
+
+        $this->assertCount(3, $logs);
+        $this->assertSame('info', $logs[2]['level']);
+        $this->assertSame('Logout efetuado.', $logs[2]['message']);
+        $this->assertSame($user->id, $logs[2]['context']['utilizador_id']);
     }
 
     public function test_soft_deleted_user_cannot_login(): void

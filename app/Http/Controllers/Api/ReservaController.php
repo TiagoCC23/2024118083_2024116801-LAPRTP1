@@ -14,6 +14,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Log;
 
 class ReservaController extends Controller
 {
@@ -96,10 +97,19 @@ class ReservaController extends Controller
         return new ReservaResource($reserva);
     }
 
-    public function destroy(Reserva $reserva): Response
+    public function destroy(Request $request, Reserva $reserva): Response
     {
         Gate::authorize('delete', $reserva);
+
+        $id = $reserva->id;
+        $salaId = $reserva->sala_id;
         $reserva->delete();
+
+        Log::info('Reserva eliminada via API.', [
+            'reserva_id'    => $id,
+            'sala_id'       => $salaId,
+            'utilizador_id' => $request->user()->id,
+        ]);
 
         return response()->noContent();
     }
