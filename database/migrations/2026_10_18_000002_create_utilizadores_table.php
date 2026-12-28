@@ -22,6 +22,7 @@ return new class extends Migration
             $table->foreignId('edificio_id')->nullable()->constrained('edificios')->nullOnDelete();
             $table->timestamp('criado_em')->useCurrent();
             $table->timestamp('eliminado_em')->nullable(); // vai usar o softDelete()
+            $table->rememberToken()->nullable(); /* para o token remember */
         });
 
     }

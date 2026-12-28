@@ -20,7 +20,7 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
 
     protected $table = 'utilizadores';
     protected $fillable = ['nome', 'email', 'google_id' ,  'verificado_em', 'password_hash', 'tipo_user', 'edificio_id'];
-    protected $hidden = ['password_hash'];
+    protected $hidden = ['password_hash', 'remember_token'];
 
     protected function casts(): array
     {
@@ -41,10 +41,6 @@ class Utilizador extends Authenticatable implements MustVerifyEmail
         return 'password_hash';
     }
 
-    public function getRememberTokenName()
-    {
-        return '';
-    }
 
     public function isAdmin(): bool
     {
