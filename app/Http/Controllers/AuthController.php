@@ -23,7 +23,7 @@ class AuthController extends Controller{
     public function login(Request $request)
     {
         $dados = $request->validate(['email'=>['required', 'email'],'password'=>['required'],]);
-        if(!Auth::attempt($dados)){ /*Caso ele falhe na autenticaçao, ele volta a onde estavamos e */
+        if(!Auth::attempt($dados, $request->boolean('remember'))){ /*Caso ele falhe na autenticaçao, ele volta a onde estavamos e */
             Log::warning('Tentativa de login falhada.', [
                 'email' => $request->input('email'),
                 'ip'    => $request->ip(),
@@ -116,7 +116,9 @@ class AuthController extends Controller{
                 'erro' => $e->getMessage(),
                 'excecao' => $e::class,
             ]);
-            return redirect()->route('login')->withErrors(['email'=>'Não foi possível autenticar com a conta Google. Erro: '.$e->getMessage()]);
+            return redirect()->route('login')->withErrors([
+                'email' => 'Não foi possível autenticar com a conta Google. Tenta novamente.',
+            ]);
         }
         $email = strtolower($googleUser->getEmail());
         if(! str_ends_with($email, '@ufp.edu.pt')){
@@ -132,7 +134,7 @@ class AuthController extends Controller{
                 ]);
             }
             Auth::login($utilizador);
-            Log::info('Login via Google efetuado.', ['utilizador_id' => auth()->id(), 'ip' => request()->ip()]);;
+            Log::info('Login via Google efetuado.', ['utilizador_id' => auth()->id(), 'ip' => request()->ip()]);
             request()->session()->regenerate();
             return redirect()->intended(route('reservas.index'));
         }

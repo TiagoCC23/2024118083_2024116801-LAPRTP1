@@ -27,6 +27,7 @@ class MigrationsTest extends TestCase
             'job_batches',
             'failed_jobs',
             'sessions',
+            'personal_access_tokens',
             'edificios',
             'utilizadores',
             'salas',

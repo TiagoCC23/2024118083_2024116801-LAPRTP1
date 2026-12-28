@@ -4,7 +4,7 @@
 ![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20.svg)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-4-38BDF8.svg)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF.svg)
-![Tests](https://img.shields.io/badge/Testes-123-2EA44F.svg)
+![Tests](https://img.shields.io/badge/Testes-171-2EA44F.svg)
 ![Course](https://img.shields.io/badge/UC-LAPRTP1-3399FE.svg)
 ![University](https://img.shields.io/badge/UFP-Universidade_Fernando_Pessoa-00764B.svg)
 
@@ -73,14 +73,14 @@ As aulas e outras ocupações oficiais das salas também podem ser **importadas 
 - Uma reserva tem entre **1 e 3 blocos horários**, que têm de ser **consecutivos**.
 - Os blocos horários são de **1 hora, entre as 08:00 e as 18:00**.
 - **Não há reservas ao domingo** nem em datas passadas.
+- **Não há reservas em feriados nacionais** (validação feita via API de feriados com cache de 7 dias).
 - A `quantidade_pessoas` não pode passar a **capacidade máxima da sala**.
 - Não é possível reservar um bloco que já tenha uma reserva **pendente** ou **confirmada** para a mesma sala no mesmo dia.
 - O estudante só pode **editar ou cancelar** as suas reservas enquanto estão **pendentes**.
 - Só se pode **avaliar** uma reserva **confirmada**, que já tenha acontecido, e **uma única vez**.
 - Tipos de uso aceites: `AulaPratica`, `AulaTeorica`, `Estudo`, `Defesa`, `Palestra`, `Leitura`, `SalaDeEstudo`, `Laboratorio` e `Outro`.
 
-Estas regras estão no `ReservaController` (validação), no `ReservaRequest` (API) e na `ReservaPolicy` (autorização).
-
+Estas regras estão distribuídas pelo `ReservaRequest` (validação Web e API), pelo `ReservaService` (regras de negócio, feriados e envio de emails), pelo `FeriadosService` (consulta à API de feriados com cache e timeout) e pela `ReservaPolicy` (autorização).
 ---
 
 ## 🛠️ Tecnologias
@@ -90,7 +90,7 @@ Estas regras estão no `ReservaController` (validação), no `ReservaRequest` (A
 | Back-end | PHP 8.5, Laravel 13 |
 | Autenticação | Laravel Socialite (Google OAuth 2.0) e Laravel Sanctum (API) |
 | Front-end | Blade, Tailwind CSS 4, Vite 8 |
-| Base de dados | SQLite por defeito (também compatível com MySQL/PostgreSQL), gerida por *migrations* do Laravel |
+| Base de dados | PostgreSQL por defeito (compatível com SQLite/MySQL); testes em SQLite em memória |
 | Email | Laravel Mail (`ReservaCriada`, `ReservaAprovada`) |
 | Testes | PHPUnit / Pest, com SQLite em memória |
 | Qualidade | Laravel Pint |
@@ -153,12 +153,12 @@ app/
 │   ├── Controllers/         # Auth, Edificio, Sala, Horario, Reserva, Avaliacao
 │   │   └── Api/             # AuthController, ReservaController (API Sanctum)
 │   ├── Middleware/          # CheckAdmin (admin), GoogleAuth (registo pós-Google)
-│   ├── Requests/            # ReservaRequest (validação da API)
+│   ├── Requests/            # ReservaRequest (validação Web e API)
 │   └── Resources/           # ReservaResource (serialização JSON)
 ├── Mail/                    # ReservaCriada, ReservaAprovada
 ├── Models/                  # Utilizador, Edificio, Sala, Horario, Reserva, Reserva_Horario, Avaliacao, Ocupacao
 ├── Policies/                # ReservaPolicy (quem pode ver/editar/aprovar/avaliar)
-└── Services/                # Importador (parser dos CSV do NONIO)
+└── Services/                # ImportadorService (CSV NONIO), FeriadosService (API de feriados), ReservaService (lógica de reservas)
 apresentacao/                # Modelo E-R (draw.io), protocolo, mockups e CSV reais do NONIO
 database/
 ├── migrations/              # Esquema da base de dados
@@ -213,6 +213,7 @@ tests/
 | `edificio_id` | bigint | FK | Edifício associado (opcional) |
 | `criado_em` | timestamp | | Data de criação da conta |
 | `eliminado_em` | timestamp | | Data de eliminação (*soft delete*) |
+| `remember_token` | varchar(100) | | Token de sessão persistente (opcional, login local) |
 
 ### `salas`
 | Atributo | Tipo | Chave | Descrição |
@@ -428,16 +429,16 @@ curl -X POST http://127.0.0.1:8000/api/reservas \
 ## 🚀 Instalação e Execução Local
 
 ### Pré-requisitos
-- **PHP 8.5+** e **Composer**
+- **PHP 8.5+** (com as extensões `pdo_pgsql`, `curl`, `mbstring`, `xml`, `fileinfo` e `pdo_sqlite` para os testes) e **Composer**
 - **Node.js** e **npm**
-- **SQLite** (por defeito), MySQL ou PostgreSQL
+- **PostgreSQL** (base de dados `ufp_reservas`; também compatível com SQLite/MySQL)
 - *(Opcional)* Credenciais **Google OAuth**, para o login com conta institucional
 
 ### Passos
 
 1. **Clonar o repositório**
 ```bash
-git clone https://github.com/TiagoCC23/2024118083_2024116801-LAPRTP1.git
+git clone [https://github.com/TiagoCC23/2024118083_2024116801-LAPRTP1.git](https://github.com/TiagoCC23/2024118083_2024116801-LAPRTP1.git)
 cd 2024118083_2024116801-LAPRTP1
 ```
 
@@ -447,23 +448,24 @@ composer install
 npm install
 ```
 
-3. **Configurar o ambiente**
+3. **Configurar o ambiente e a base de dados**
 ```bash
 cp .env.example .env
 php artisan key:generate
 ```
-Com SQLite, cria o ficheiro da base de dados:
-```bash
-touch database/database.sqlite
-```
+Cria a base de dados `ufp_reservas` no PostgreSQL e preenche as credenciais `DB_*` no `.env` (`DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT=5432`, `DB_DATABASE=ufp_reservas`, `DB_USERNAME`, `DB_PASSWORD`).
+
+> *Alternativa com SQLite:* altera `DB_CONNECTION=sqlite` no `.env` e cria o ficheiro com `touch database/database.sqlite`.
 
 4. **Configurar o Google OAuth** (no `.env`)
 ```env
 GOOGLE_CLIENT_ID=o-teu-client-id
 GOOGLE_CLIENT_SECRET=o-teu-client-secret
-GOOGLE_REDIRECT_URI=http://127.0.0.1:8000/auth/google/callback
+GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/callback
 ```
-As credenciais criam-se na [Google Cloud Console](https://console.cloud.google.com/apis/credentials) (*OAuth client ID → Web application*).
+As credenciais criam-se na [Google Cloud Console](https://console.cloud.google.com/apis/credentials) (*OAuth client ID → Web application*). Garante que `APP_URL` e `GOOGLE_REDIRECT_URI` usam sempre o mesmo *host* (por defeito, `http://localhost:8000`).
+
+> As variáveis `FERIADOS_*`, `GOOGLE_HTTP_TIMEOUT`, `GOOGLE_CONNECT_TIMEOUT` e `MAIL_MAILER=log` já vêm pré-configuradas no `.env.example`.
 
 5. **Criar as tabelas e os dados iniciais**
 ```bash
@@ -476,6 +478,13 @@ php artisan storage:link
 ```
 
 7. **Arrancar a aplicação**
+
+Atalho em desenvolvimento (Laravel, Vite, logs e queue worker em conjunto):
+```bash
+composer run dev
+```
+
+Ou em dois terminais separados:
 ```bash
 # Terminal 1 — Laravel
 php artisan serve
@@ -484,9 +493,19 @@ php artisan serve
 npm run dev
 ```
 
-A aplicação fica disponível em **http://127.0.0.1:8000**.
+A aplicação fica disponível em **http://localhost:8000**.
 
 > 💡 Atalho: `composer run setup` faz os passos 2, 3 e 5 (sem *seeders*) e compila os assets.
+
+**Execução em VM Unix (`artisan serve`):**
+```bash
+composer install --optimize-autoloader
+npm ci && npm run build
+# No .env da VM: APP_ENV=production e APP_DEBUG=false
+php artisan migrate --force --seed
+chmod -R ug+rwX storage bootstrap/cache
+php artisan serve --host=0.0.0.0 --port=8000
+```
 
 ### 👤 Contas de teste (seeder)
 
@@ -525,7 +544,7 @@ Há exemplos reais em [`apresentacao/data/`](apresentacao/data/) e um exemplo si
 
 ## 🧪 Testes
 
-O projeto tem **123 testes** automáticos, que correm numa base de dados SQLite em memória.
+O projeto tem **171 testes** automáticos, que correm numa base de dados SQLite em memória.
 
 ```bash
 php artisan test
@@ -536,7 +555,7 @@ composer test
 | Suite | O que cobre |
 | :--- | :--- |
 | `tests/Unit` | Enums, middleware (`CheckAdmin`, `GoogleAuth`), models e `ReservaPolicy` |
-| `tests/Feature` | Controllers (Auth, Edifício, Sala, Horário, Reserva, Avaliação), API (`Api/ReservaApiTest`), importação de CSV, migrations e seeders |
+| `tests/Feature` | Controllers (Auth, Edifício, Sala, Horário, Reserva, Avaliação), API (`Api/ReservaApiTest`), serviços (`FeriadosServiceTest`, `ReservaServiceTest`), segurança (`SecurityTest`), importação de CSV, migrations e seeders |
 
 ---
 

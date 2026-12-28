@@ -20,69 +20,7 @@ use Illuminate\Support\Facades\Log;
 class ReservaController extends Controller
 {
 
-    private function rules(?Reserva $reserva = null): array
-    {
-        /* Procura a sala com base de dados com base no ID enviado no formulario*/
-        $sala = Sala::find(request('sala_id'));
 
-        /* Se a sala existir, usa a capacidade dela. Caso contrário, assume 0.*/
-        $capacidadeMaxima = $sala ? $sala->capacidade_maxima : 1;
-
-        return [
-            'data' => ['required', 'date', 'after_or_equal:today',
-                function (string $attribute, mixed $value, \Closure $fail) {
-                    try {
-                        if (\Carbon\Carbon::parse($value)->isSunday()) {
-                            $fail('Não é permitido efetuar reservas ao Domingo.');
-                        }
-                    } catch (\Throwable) {
-                        // O validador 'date' já trata datas inválidas
-                    }
-                },
-            ],
-            'quantidade_pessoas' => 'required|integer|min:1|max:' . $capacidadeMaxima,
-            'tipo_de_uso' => 'required|string|in:AulaPratica,AulaTeorica,Estudo,Defesa,Palestra,Leitura,Outro,SalaDeEstudo,Laboratorio',
-            'sala_id' => 'required|integer|exists:salas,id',
-            'horarios' => ['required', 'array', 'min:1', 'max:3',
-                function (string $attribute, mixed $value, \Closure $fail) use ($reserva) {
-                    if (!is_array($value) || empty($value)) {
-                        return;
-                    }
-
-                    if (count($value) > 1) {
-                        $blocos = Horario::whereIn('id', $value)
-                            ->orderBy('hora_inicio')
-                            ->get(['id', 'hora_inicio', 'hora_fim']);
-
-                        for ($i = 0; $i < $blocos->count() - 1; $i++) {
-                            if ($blocos[$i]->hora_fim !== $blocos[$i + 1]->hora_inicio) {
-                                $fail('Os horários selecionados têm de ser consecutivos (máximo 3 blocos seguidos).');
-                                return;
-                            }
-                        }
-                    }
-
-                    $salaId = request('sala_id');
-                    $data = request('data');
-
-                    if ($salaId && $data) {
-                        $conflito = Reserva::where('sala_id', $salaId)
-                            ->whereDate('data', $data)
-                            ->whereIn('estado', [EstadoReserva::Pendente, EstadoReserva::Confirmada])
-                            ->when($reserva?->exists, fn ($q) => $q->where('id', '!=', $reserva->id))
-                            ->whereHas('horarios', fn ($q) => $q->whereIn('horarios.id', $value))
-                            ->exists();
-
-                        if ($conflito) {
-                            $fail('Um ou mais horários selecionados já estão ocupados ou com reserva pendente para esta sala neste dia.');
-                        }
-                    }
-                },
-            ],
-            'horarios.*' => 'integer|exists:horarios,id',
-            'estado' => ['sometimes', Rule::enum(EstadoReserva::class)],
-        ];
-    }
 
     private function mapaOcupados(?Reserva $ignorar = null): array
     {

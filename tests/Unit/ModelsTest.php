@@ -204,7 +204,7 @@ class ModelsTest extends TestCase
         $this->assertFalse($estudante->isAdmin());
         $this->assertSame(TipoUtilizador::Admin, $admin->tipo_user);
         $this->assertSame('password_hash', $admin->getAuthPasswordName());
-        $this->assertSame('', $admin->getRememberTokenName());
+        $this->assertSame('remember_token', $admin->getRememberTokenName());
         $this->assertTrue(Hash::check('password123', $admin->getAuthPassword()));
         $this->assertNotNull($admin->criado_em);
 

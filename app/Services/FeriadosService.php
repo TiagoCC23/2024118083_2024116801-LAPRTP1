@@ -24,7 +24,7 @@ class FeriadosService{
     $url = "{$baseUrl}/{$pais}/{$year}/";
 
     try{
-        $response = Http::connectTimeout((int) config('services.feriados.timeout', 2))
+        $response = Http::connectTimeout((int) config('services.feriados.connect_timeout', 2))
             ->timeout((int) config('services.feriados.timeout', 3))
             ->acceptJson()
             ->get($url);
@@ -42,7 +42,7 @@ class FeriadosService{
             return [];
         }
         $mapa = collect($dados)
-            ->filter(fn ($item) => isset($item['date']))
+            ->filter(fn ($item) => isset($item['date']) && ($item['global'] ?? true))
             ->mapWithKeys(fn ($item) => [
                 $item['date'] => $item['localName'] ?? $item['name'] ?? 'Feriado',
             ])

@@ -21,7 +21,7 @@
             <mxRectangle height="50" width="80" x="310" y="390" as="alternateBounds" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="nl4Q4CkZnuXnGEU9kObj-5" parent="nl4Q4CkZnuXnGEU9kObj-4" style="align=left;spacingLeft=4;spacingRight=4;fontSize=12;verticalAlign=top;rotatable=0;part=1;html=1;whiteSpace=wrap;shadow=0;rounded=0;sketch=1;curveFitting=1;jiggle=2;" value="&lt;u&gt;id (PK)&lt;/u&gt;&lt;div&gt;nome_numero&lt;/div&gt;&lt;div&gt;capacidade_maxima&lt;/div&gt;&lt;div&gt;tipo_sala&lt;/div&gt;&lt;div&gt;disponibilade&lt;/div&gt;&lt;div&gt;piso&lt;/div&gt;&lt;div&gt;&lt;i&gt;edificio_id&amp;nbsp;&lt;/i&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;(FK)&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;(edificio_id, nome_numero) (UQ)&lt;/span&gt;&lt;/div&gt;" vertex="1">
+        <mxCell id="nl4Q4CkZnuXnGEU9kObj-5" parent="nl4Q4CkZnuXnGEU9kObj-4" style="align=left;spacingLeft=4;spacingRight=4;fontSize=12;verticalAlign=top;rotatable=0;part=1;html=1;whiteSpace=wrap;shadow=0;rounded=0;sketch=1;curveFitting=1;jiggle=2;" value="&lt;u&gt;id (PK)&lt;/u&gt;&lt;div&gt;nome_numero&lt;/div&gt;&lt;div&gt;capacidade_maxima&lt;/div&gt;&lt;div&gt;tipo_sala&lt;/div&gt;&lt;div&gt;disponibilidade&lt;/div&gt;&lt;div&gt;piso&lt;/div&gt;&lt;div&gt;&lt;i&gt;edificio_id&amp;nbsp;&lt;/i&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;(FK)&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;(edificio_id, nome_numero) (UQ)&lt;/span&gt;&lt;/div&gt;" vertex="1">
           <mxGeometry height="122.5" width="190" y="50" as="geometry" />
         </mxCell>
         <mxCell id="nl4Q4CkZnuXnGEU9kObj-6" parent="1" style="swimlane;childLayout=stackLayout;horizontal=1;startSize=50;horizontalStack=0;rounded=0;fontSize=14;fontStyle=0;strokeWidth=2;resizeParent=0;resizeLast=1;shadow=0;dashed=0;align=center;arcSize=0;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;" value="Horario" vertex="1">
@@ -45,7 +45,7 @@
             <mxRectangle height="50" width="80" x="310" y="390" as="alternateBounds" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="nl4Q4CkZnuXnGEU9kObj-11" parent="nl4Q4CkZnuXnGEU9kObj-10" style="align=left;spacingLeft=4;spacingRight=4;fontSize=12;verticalAlign=top;rotatable=0;part=1;html=1;whiteSpace=wrap;shadow=0;rounded=0;sketch=1;curveFitting=1;jiggle=2;" value="&lt;u&gt;id&lt;/u&gt;&amp;nbsp;(PK)&lt;div&gt;data&lt;/div&gt;&lt;div&gt;quantidade_pessoas&lt;/div&gt;&lt;div&gt;estado&lt;/div&gt;&lt;div&gt;criado_em&lt;/div&gt;&lt;div&gt;eliminado_em&lt;/div&gt;&lt;div&gt;tipo_de_uso&lt;/div&gt;&lt;div&gt;estadoReserva&lt;/div&gt;&lt;div&gt;&lt;i&gt;sala_id&lt;/i&gt;&amp;nbsp;(FK)&lt;/div&gt;&lt;div&gt;&lt;i&gt;utilizador_id&amp;nbsp;&lt;/i&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;(FK)&lt;/span&gt;&lt;/div&gt;" vertex="1">
+        <mxCell id="nl4Q4CkZnuXnGEU9kObj-11" parent="nl4Q4CkZnuXnGEU9kObj-10" style="align=left;spacingLeft=4;spacingRight=4;fontSize=12;verticalAlign=top;rotatable=0;part=1;html=1;whiteSpace=wrap;shadow=0;rounded=0;sketch=1;curveFitting=1;jiggle=2;" value="&lt;u&gt;id&lt;/u&gt;&amp;nbsp;(PK)&lt;div&gt;data&lt;/div&gt;&lt;div&gt;quantidade_pessoas&lt;/div&gt;&lt;div&gt;criado_em&lt;/div&gt;&lt;div&gt;eliminado_em&lt;/div&gt;&lt;div&gt;tipo_de_uso&lt;/div&gt;&lt;div&gt;estado&lt;/div&gt;&lt;div&gt;&lt;i&gt;sala_id&lt;/i&gt;&amp;nbsp;(FK)&lt;/div&gt;&lt;div&gt;&lt;i&gt;utilizador_id&amp;nbsp;&lt;/i&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;(FK)&lt;/span&gt;&lt;/div&gt;" vertex="1">
           <mxGeometry height="157" width="160" y="50" as="geometry" />
         </mxCell>
         <mxCell id="nl4Q4CkZnuXnGEU9kObj-12" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;shadow=0;rounded=0;sketch=1;curveFitting=1;jiggle=2;" value="&lt;div&gt;realiza&lt;/div&gt;" vertex="1">
@@ -209,6 +209,29 @@
             <mxPoint x="3660" y="1500" as="targetPoint" />
           </mxGeometry>
         </mxCell>
+          <mxCell id="nl4Q4CkZnuXnGEU9kObj-51" parent="1" style="swimlane;childLayout=stackLayout;horizontal=1;startSize=50;horizontalStack=0;rounded=0;fontSize=14;fontStyle=0;strokeWidth=2;resizeParent=0;resizeLast=1;shadow=0;dashed=0;align=center;arcSize=0;whiteSpace=wrap;html=1;sketch=1;curveFitting=1;jiggle=2;" value="Ocupacao" vertex="1">
+              <mxGeometry height="270" width="190" x="3295" y="2370" as="geometry">
+                  <mxRectangle height="50" width="80" x="310" y="390" as="alternateBounds" />
+              </mxGeometry>
+          </mxCell>
+          <mxCell id="nl4Q4CkZnuXnGEU9kObj-52" parent="nl4Q4CkZnuXnGEU9kObj-51" style="align=left;spacingLeft=4;spacingRight=4;fontSize=12;verticalAlign=top;rotatable=0;part=1;html=1;whiteSpace=wrap;shadow=0;rounded=0;sketch=1;curveFitting=1;jiggle=2;" value="&lt;u&gt;id&lt;/u&gt;&amp;nbsp;(PK)&lt;div&gt;data_inicio&lt;/div&gt;&lt;div&gt;data_fim&lt;/div&gt;&lt;div&gt;tipo_ocupacao&lt;/div&gt;&lt;div&gt;codigo_disciplina&lt;/div&gt;&lt;div&gt;nome_disciplina&lt;/div&gt;&lt;div&gt;ciclo_disciplina&lt;/div&gt;&lt;div&gt;descricao_reserva&lt;/div&gt;&lt;div&gt;estado&lt;/div&gt;&lt;div&gt;pessoa_responsavel&lt;/div&gt;&lt;div&gt;observacoes&lt;/div&gt;&lt;div&gt;&lt;i&gt;sala_id&lt;/i&gt;&amp;nbsp;(FK)&lt;/div&gt;" vertex="1">
+              <mxGeometry height="220" width="190" y="50" as="geometry" />
+          </mxCell>
+          <mxCell id="nl4Q4CkZnuXnGEU9kObj-53" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;shadow=0;rounded=0;sketch=1;curveFitting=1;jiggle=2;" value="regista" vertex="1">
+              <mxGeometry height="80" width="80" x="3350" y="2225" as="geometry" />
+          </mxCell>
+          <mxCell id="nl4Q4CkZnuXnGEU9kObj-54" edge="1" parent="1" source="nl4Q4CkZnuXnGEU9kObj-4" style="endArrow=none;html=1;rounded=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;sketch=1;curveFitting=1;jiggle=2;" target="nl4Q4CkZnuXnGEU9kObj-53" value="">
+              <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+          <mxCell id="nl4Q4CkZnuXnGEU9kObj-55" edge="1" parent="1" source="nl4Q4CkZnuXnGEU9kObj-53" style="endArrow=none;html=1;rounded=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;sketch=1;curveFitting=1;jiggle=2;shape=link;" target="nl4Q4CkZnuXnGEU9kObj-51" value="">
+              <mxGeometry relative="1" as="geometry" />
+          </mxCell>
+          <mxCell id="nl4Q4CkZnuXnGEU9kObj-56" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;rounded=0;shadow=0;sketch=1;curveFitting=1;jiggle=2;" value="0..N" vertex="1">
+              <mxGeometry height="30" width="60" x="3395" y="2155" as="geometry" />
+          </mxCell>
+          <mxCell id="nl4Q4CkZnuXnGEU9kObj-57" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;rounded=0;shadow=0;sketch=1;curveFitting=1;jiggle=2;" value="1..1" vertex="1">
+              <mxGeometry height="30" width="60" x="3395" y="2330" as="geometry" />
+          </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
