@@ -42,9 +42,9 @@ class FeriadosService{
             return [];
         }
         $mapa = collect($dados)
-            ->filter(fn ($item) => isset($item['date']) && ($item['global'] ?? true))
+            ->filter(fn ($item) => isset($item['date']) && ($item['nationalHoliday'] ?? true))
             ->mapWithKeys(fn ($item) => [
-                $item['date'] => $item['localName'] ?? $item['name'] ?? 'Feriado',
+                $item['date'] => $item['name'] ?? 'Feriado',
             ])
             ->all();
         /*Só guarda na cache quando a chamada a API é bem sucedida*/
