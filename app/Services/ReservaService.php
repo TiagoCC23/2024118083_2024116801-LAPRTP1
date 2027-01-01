@@ -75,6 +75,8 @@ class ReservaService
     }
     /**
      * Atualiza uma reserva existente e os seus horários associados.
+     * Se o admin alterar o estado na edição, delega em alterarEstado()
+     * para garantir o log de transição e o envio do email de aprovação.
      *
      * @param Reserva    $reserva    A reserva que já existe na BD (vinda do route model binding)
      * @param array      $dados      Os dados já validados pelo ReservaRequest ($request->validated())
@@ -87,6 +89,19 @@ class ReservaService
         $data = Carbon::parse($dados['data']);
         $this->validarDiaNormal($data, $utilizador);
 
+        /* Guarda o estado atual antes do update para só chamar alterarEstado() se mudar mesmo */
+        $estadoAnterior = $reserva->estado instanceof EstadoReserva
+            ? $reserva->estado->value
+            : $reserva->estado;
+
+        /* Só o admin pode alterar o estado através da edição */
+        $novoEstado = null;
+        if ($utilizador->isAdmin() && isset($dados['estado'])) {
+            $novoEstado = $dados['estado'] instanceof EstadoReserva
+                ? $dados['estado']
+                : EstadoReserva::from($dados['estado']);
+        }
+
         $campos = [
             'data'               => $dados['data'],
             'quantidade_pessoas' => $dados['quantidade_pessoas'],
@@ -94,21 +109,12 @@ class ReservaService
             'sala_id'            => $dados['sala_id'],
         ];
 
-        /* Só o admin pode alterar o estado através da edição */
-        if ($utilizador->isAdmin() && isset($dados['estado'])) {
-            $campos['estado'] = $dados['estado'];
-        }
-
-        /* Atualiza a reserva e a tabela reserva_horario*/
         $reserva = DB::transaction(function () use ($reserva, $campos, $dados) {
             $reserva->update($campos);
             $reserva->horarios()->sync($dados['horarios']);
 
             return $reserva;
         });
-
-        /* Carrega as relações para API*/
-        $reserva->load(['utilizador', 'sala', 'horarios']);
 
         $contextoLog = [
             'reserva_id'    => $reserva->id,
@@ -117,11 +123,19 @@ class ReservaService
             'data'          => $data->toDateString(),
         ];
 
-        if (isset($campos['estado'])) {
-            $contextoLog['estado'] = $campos['estado'];
+        if ($novoEstado !== null) {
+            $contextoLog['estado'] = $novoEstado->value;
         }
 
         Log::info('Reserva atualizada.', $contextoLog);
+
+        /* Se o admin mudou o estado, delega em alterarEstado() (log de transição + email) */
+        if ($novoEstado !== null && $novoEstado->value !== $estadoAnterior) {
+            $reserva = $this->alterarEstado($reserva, $novoEstado, $utilizador)['reserva'];
+        }
+
+        /* Carrega o que falta para a API */
+        $reserva->loadMissing(['utilizador', 'sala.edificio', 'horarios']);
 
         return $reserva;
     }

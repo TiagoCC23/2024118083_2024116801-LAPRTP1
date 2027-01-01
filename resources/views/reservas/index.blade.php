@@ -74,7 +74,13 @@
                             <td class="text-center">
                                 <x-badge-status :estado="$reserva->estado" />
                             </td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
+                                @can('view', $reserva)
+                                    <a href="{{ route('reservas.show', $reserva) }}" class="btn btn-sm btn-link text-white-50 p-0 me-2" title="Ver detalhes">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                @endcan
+
                                 @can('update', $reserva)
                                     <a href="{{ route('reservas.edit', $reserva) }}" class="btn btn-sm btn-link text-white-50 p-0 me-2">
                                         <i class="bi bi-pencil"></i>

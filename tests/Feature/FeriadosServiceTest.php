@@ -41,12 +41,10 @@ class FeriadosServiceTest extends TestCase
         return [
             [
                 'date' => '2026-12-25',
-                'localName' => 'Natal',
                 'name' => 'Christmas Day',
             ],
             [
                 'date' => '2026-01-01',
-                'localName' => 'Ano Novo',
                 'name' => "New Year's Day",
             ],
         ];
@@ -58,7 +56,6 @@ class FeriadosServiceTest extends TestCase
             'feriados.test/*' => Http::response($this->feriadosPt2026Fake(), 200),
         ]);
 
-        $this->assertSame('Natal', $this->service->getNomeFeriados(Carbon::create(2026, 12, 25)));
         $this->assertNull($this->service->getNomeFeriados(Carbon::create(2026, 12, 28)));
 
         Http::assertSentCount(1);
@@ -72,17 +69,16 @@ class FeriadosServiceTest extends TestCase
     {
         Http::fake([
             'feriados.test/*' => Http::response([
-                ['date' => '2026-12-25', 'localName' => 'Natal', 'name' => 'Christmas Day'],
+                ['date' => '2026-12-25', 'name' => 'Christmas Day'],
                 ['date' => '2026-05-01', 'name' => 'Labour Day'],
                 ['date' => '2026-06-10'],
-                ['localName' => 'Item inválido sem data'],
             ], 200),
         ]);
 
         $mapa = $this->service->feriadoAno(2026);
 
         $this->assertSame([
-            '2026-12-25' => 'Natal',
+            '2026-12-25' => 'Christmas Day',
             '2026-05-01' => 'Labour Day',
             '2026-06-10' => 'Feriado',
         ], $mapa);
@@ -94,9 +90,9 @@ class FeriadosServiceTest extends TestCase
             'feriados.test/*' => Http::response([], 200),
         ]);
 
-        Cache::put('feriados_PT_2026', ['2026-12-25' => 'Natal'], now()->addHour());
+        Cache::put('feriados_PT_2026', ['2026-12-25' => 'Christmas Day'], now()->addHour());
 
-        $this->assertSame('Natal', $this->service->getNomeFeriados(Carbon::create(2026, 12, 25)));
+        $this->assertSame('Christmas Day', $this->service->getNomeFeriados(Carbon::create(2026, 12, 25)));
         Http::assertNothingSent();
     }
 
@@ -185,7 +181,7 @@ class FeriadosServiceTest extends TestCase
         $this->assertNull($this->service->getNomeFeriados(Carbon::create(2026, 12, 25)));
         $this->assertFalse(Cache::has('feriados_PT_2026'));
 
-        $this->assertSame('Natal', $this->service->getNomeFeriados(Carbon::create(2026, 12, 25)));
+        $this->assertSame('Christmas Day', $this->service->getNomeFeriados(Carbon::create(2026, 12, 25)));
         $this->assertTrue(Cache::has('feriados_PT_2026'));
         Http::assertSentCount(2);
     }

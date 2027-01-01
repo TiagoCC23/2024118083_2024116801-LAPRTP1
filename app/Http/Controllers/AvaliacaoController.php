@@ -24,7 +24,7 @@ class AvaliacaoController extends Controller
 
     private function rules(?Avaliacao $avaliacao = null): array
     {
-        return [
+        $rules = [
             'nota' => 'required|integer|min:1|max:5',
             'comentario' => [
                 'nullable',
@@ -46,13 +46,19 @@ class AvaliacaoController extends Controller
                     }
                 },
             ],
-            'reserva_id' => [
+        ];
+
+        /* A reserva só é definida na criação; na edição não deve mudar nem ser obrigatória */
+        if ($avaliacao === null) {
+            $rules['reserva_id'] = [
                 'required',
                 'integer',
                 'exists:reservas,id',
-                Rule::unique('avaliacoes', 'reserva_id')->ignore($avaliacao),
-            ],
-        ];
+                Rule::unique('avaliacoes', 'reserva_id'),
+            ];
+        }
+
+        return $rules;
     }
 
     /**
@@ -136,7 +142,7 @@ class AvaliacaoController extends Controller
                 ->withInput();
         }
         $avaliacao = Avaliacao::create($validateData);
-        
+
         Log::info('Avaliação criada.', [
             'avaliacao_id'  => $avaliacao->id,
             'reserva_id'    => $avaliacao->reserva_id,

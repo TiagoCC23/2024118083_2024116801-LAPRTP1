@@ -15,6 +15,7 @@ use App\Models\Utilizador;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
+use App\Services\FeriadosService;
 use App\Services\ImportadorService;
 use Illuminate\Http\UploadedFile;
 use Mockery;
@@ -23,6 +24,14 @@ use RuntimeException;
 class ReservaControllerTest extends TestCase
 {
     use RefreshDatabase;
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->mock(FeriadosService::class, function ($mock) {
+            $mock->shouldReceive('getNomeFeriados')->andReturnNull();
+        });
+    }
 
     private function criarUtilizador(string $email, TipoUtilizador $tipo = TipoUtilizador::Estudante, bool $verificado = true): Utilizador
     {
