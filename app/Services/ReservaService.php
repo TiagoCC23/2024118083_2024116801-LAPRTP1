@@ -134,8 +134,8 @@ class ReservaService
             $reserva = $this->alterarEstado($reserva, $novoEstado, $utilizador)['reserva'];
         }
 
-        /* Carrega as relações necessárias para a resposta da API */
-        $reserva->load(['utilizador', 'sala.edificio', 'horarios']);
+        /* Carrega o que falta para a API */
+        $reserva->loadMissing(['utilizador', 'sala.edificio', 'horarios']);
 
         return $reserva;
     }
