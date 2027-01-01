@@ -299,11 +299,12 @@ class ReservaServiceTest extends TestCase
         ]);
 
         Log::shouldHaveReceived('info')
-            ->once()
             ->withArgs(fn (string $msg, array $ctx) =>
                 $msg === 'Reserva atualizada.'
                 && ($ctx['estado'] ?? null) === EstadoReserva::Confirmada->value
-            );
+            )
+            ->once();
+
     }
 
     public function test_atualizar_para_feriado_preserva_dados_e_horarios_anteriores(): void
